@@ -1,6 +1,6 @@
 [package]
 name = "shapesetter-bambu"
-description = "ShapeSetter plugin for Bambu Lab printers: Bambu Studio presets, purge volumes and project 3MF export"
+description = "Shape Setter plugin for Bambu Lab printers: Bambu Studio presets, purge volumes and project 3MF export"
 version = "0.1.0"
 edition = "2024"
 license = "AGPL-3.0-only"

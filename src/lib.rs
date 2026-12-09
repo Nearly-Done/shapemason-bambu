@@ -1,5 +1,5 @@
-//! ShapeSetter's Bambu Lab plugin: Bambu Studio's presets flattened as Bambu loads them, its
-//! automatic purge volumes, and Bambu Studio project 3MFs written from a ShapeSetter job.
+//! Shape Setter's Bambu Lab plugin: Bambu Studio's presets flattened as Bambu loads them, its
+//! automatic purge volumes, and Bambu Studio project 3MFs written from a Shape Setter job.
 //!
 //! Copyright (C) 2026 Nearly Done. Licensed under the GNU Affero General Public License v3.0
 //! only. It carries Bambu Studio's presets and data and a port of its purge calculation, which are

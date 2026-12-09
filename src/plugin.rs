@@ -1,4 +1,4 @@
-//! The plugin's answers to the ShapeSetter protocol.
+//! The plugin's answers to the Shape Setter protocol.
 
 use std::collections::BTreeMap;
 
