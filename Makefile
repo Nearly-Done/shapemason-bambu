@@ -1,5 +1,4 @@
-# ShapeSetter plugin for Bambu Lab printers. Needs Rust (rust-toolchain.toml) and the
-# protocol repo beside this one (../shapesetter-plugin-protocol) for the conformance test.
+# ShapeSetter plugin for Bambu Lab printers. Needs only Rust (rust-toolchain.toml).
 SHELL := /bin/bash
 CARGO ?= cargo
 

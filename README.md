@@ -23,7 +23,7 @@ ShapeSetter finds it by name (`shapesetter-plugin-bambu`) on `SHAPESETTER_PLUGIN
 
 ## Development
 
-Needs Rust (the version in `rust-toolchain.toml`) and, for the conformance test, a checkout of the protocol repo beside this one. `make check` runs rustfmt, clippy and the tests:
+Needs Rust (the version in `rust-toolchain.toml`). The protocol and its conformance checks come from the protocol repo by git tag; while that repo is private, Cargo fetches it over SSH with your GitHub key. `make check` runs rustfmt, clippy and the tests:
 
 - `tests/fixtures.rs` rebuilds eight projects that Bambu Studio accepted (`tests/fixtures`) and compares every setting, the purge matrix, geometry, placement and object overrides;
 - `tests/purge.rs` checks the purge port against saved Bambu projects;

@@ -1,0 +1,4 @@
+# Fetch git dependencies with the system git, so its SSH keys and credential helpers apply
+# (the protocol repo is private for now).
+[net]
+git-fetch-with-cli = true
