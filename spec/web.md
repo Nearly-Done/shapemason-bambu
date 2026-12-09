@@ -27,7 +27,7 @@ const worker = new Worker(
 - `wasm` is the module's URL and `presets` is the folder that holds `index.json`. Both resolve against the worker's URL, and both may be left out when the files sit beside `worker.js` as `make web` lays them out.
 - Then the protocol over messages. Post one request as a JSON string and get one response string back. Requests are answered in order, and the first is `manifest`. The worker loads the module on that first message and sends nothing before it.
 - A message that isn't a string is answered `invalidRequest`.
-- The manifest leaves out `discovery`, because a browser can't listen for printers, and `discover` is refused with `unsupportedMethod`.
+- The manifest leaves out `discovery`, because a browser can't listen for printers, and `discover` is refused with `unsupportedMethod`. It adds `presetPacks: {"fetches": true}` (below), and declares Bambu Studio under `slicers` as the native build does ([slicer.md](slicer.md)).
 - Files travel inline as `{"base64":…}`. An `export` with no `output` returns the project inline; with an `output` path it fails, because a worker has no file system.
 - A trap in the module is answered with `internal`, and the worker starts a fresh module on the next request.
 - Shape Setter's bridge calls a plugin synchronously (`PluginSession::connect_fn`, one line in and its reply out). The engine worker therefore waits for the plugin worker's reply, for example with `Atomics.wait` on a `SharedArrayBuffer`, which Shape Studio's cross-origin isolation allows. While the worker fetches a pack, that wait lasts as long as the fetch.
@@ -36,13 +36,14 @@ const worker = new Worker(
 
 Natively the plugin carries all of Bambu Studio's presets, about 13 MB of JSON. The web build carries only the machine presets and the printer models, so `machines` answers at once. Each family's process and filament presets come in a pack:
 
-- **When.** The worker asks the module which pack a request needs (the `pack_needed` export). That is the family's pack for `presets`, `purge` and `export` on a machine whose family isn't loaded yet, and nothing for any other request. If a pack is needed, the worker fetches it from `presets`, adds it (`add_pack`), then answers the request.
+- **From the host.** A host may supply the packs itself, from its own deploy or cache, through the protocol's `presetPack` and `addPresetPack` (PROTOCOL.md, "Preset packs"). `presetPack` for a machine answers `needed` with the family's pack: `id` is its path without `.json` (`02.09.02.62/bambu-lab-p2s`), `path` is where `make web` publishes it (`presets/02.09.02.62/bambu-lab-p2s.json`), and `bytes` is left out. It answers with no `needed` once the family is loaded, and `invalidParams` for a machine the plugin doesn't have. `addPresetPack` takes that `id` and the pack inline, and refuses with `invalidParams` an id it doesn't name, a pack of another family or release, or bytes that aren't a pack. A pack the host added is used and never fetched: the module's `pack_needed` stops naming it. Shape Studio supplies packs this way. The two methods sit over the same `pack_needed` and `add_pack` the worker uses.
+- **When.** For a host that doesn't supply them, the worker asks the module which pack a request needs (the `pack_needed` export). That is the family's pack for `presets`, `purge` and `export` on a machine whose family isn't loaded yet, and nothing for any other request. If a pack is needed, the worker fetches it from `presets`, adds it (`add_pack`), then answers the request.
 - **How often.** Each family's pack is fetched once per worker. Caching across sessions is the host's: Shape Studio's service worker caches the pack URLs, which never change content. The worker's fetches go through the page's service worker, since a dedicated worker shares its client's controller.
 - **When it fails.** A pack that can't be fetched, or that the module refuses, gets an `internal` error on that request ("Couldn't load the Bambu Lab presets for this printer: …"). The worker tries again on the next request.
 - **Without a pack.** If `presets`, `purge` or `export` reaches the module for a family that isn't loaded, it answers `internal` rather than an empty list.
 - **Families.** A family is Bambu's printer model, the machine preset's `printer_model`, such as `Bambu Lab P2S`. There are 16, each with four machine presets, one per nozzle.
 - **What a pack holds.** A pack (`src/packs.rs`, format 1) holds every process and filament preset a machine of the family can pick, plus every parent and `include` template they read. Its `source` is the repository without a tag, so the pack's content doesn't change with the plugin's release ([source.md](source.md)). Each preset is the object from Bambu Studio's file, values unchanged and whitespace dropped, so a preset flattens exactly as it does natively.
-- **Release check.** A pack names its Bambu Studio release, and the module refuses a pack from another release.
+- **Release check.** A pack names its Bambu Studio release, and the module refuses a pack from another release, whether fetched or added by the host.
 - **How packs are built.** `shapesetter-bambu-packs <dir>` builds the packs from the native bundle, the same files the native plugin reads, so both builds see the same presets.
 
 ### Pack sizes
@@ -72,7 +73,7 @@ All 16 packs come to 5.1 MB, or 302 KB gzipped. Shared parents are repeated in e
 
 ### The module's size
 
-As of this change, the module is 2,038,601 bytes, or 358,900 gzipped (level 9). Data is 1.64 MB of that: the machine presets (905 KB of JSON) and the settings dictionary (642 KB). The code is 394 KB. The `release` profile instead of `web` gives 2.28 MB, or 423 KB gzipped.
+As of protocol v0.3.0 (#4), the module is 2,050,445 bytes, or 362,982 gzipped (level 9). Data is 1.64 MB of that: the machine presets (905 KB of JSON) and the settings dictionary (642 KB). The code is 394 KB. The `release` profile instead of `web` gives 2.28 MB, or 423 KB gzipped.
 
 ## The module's interface
 
@@ -109,9 +110,9 @@ On wasm32 the `zip` crate always pulls in `getrandom` with its wasm-bindgen back
   - the refusal before a pack is added;
   - after the pack is added, `presets` and `purge` equal to native.
 - **`make web/test`** (in `make check`) builds `target/web`, serves it from a local HTTP server and runs the worker in a Node worker thread shimmed to a browser worker (`web/test/node-worker.mjs`, `host.mjs`). It runs:
-  - `web/test/worker.test.mjs`, which checks the manifest without discovery, messages that aren't strings, answers in order, each pack fetched once and only when needed, a fetch failure and recovery, a pack from another release, and the size table above;
-  - `tests/web.rs`, through `web/test/relay.mjs`:
-    - **conformance:** the protocol's conformance checks, all passing, `refuses discover` included;
+  - `web/test/worker.test.mjs`, which checks the manifest without discovery, messages that aren't strings, answers in order, each pack fetched once and only when needed, a host-added pack used and never fetched, a fetch failure and recovery, a pack from another release, and the size table above;
+  - `tests/web.rs`, through `web/test/relay.mjs`, which passes each line to the worker and back unchanged:
+    - **conformance:** the protocol's conformance checks in inline mode (every file sent inline, as a web host sends them), all passing, `refuses discover` included; once with the worker fetching its packs, and once with every pack supplied by the host from `target/web` (`presetPack`, `addPresetPack`);
     - **same answers as native:** for every printer, `machines`, `presets`, `settingMap` and a default `purge` byte-identical to the native plugin's, and an export whose project files are identical apart from part UUIDs.
 
-The conformance checks pass meshes and the export output as file paths, which a worker can't use. `relay.mjs` therefore acts as the web host does: it sends the files an `export` names inline, and writes an inline result to the requested path. A conformance mode that sends files inline belongs in the protocol repo.
+`tests/conformance.rs` (in `make test`) also runs the checks against the web mode natively, in process and inline, with the host supplying every pack. `tests/packs.rs` covers `presetPack` and `addPresetPack` and their refusals.

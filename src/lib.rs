@@ -15,6 +15,7 @@ pub mod plugin;
 pub mod profiles;
 pub mod project;
 pub mod purge;
+pub mod slicer;
 pub mod source;
 pub mod stl;
 pub mod threemf;

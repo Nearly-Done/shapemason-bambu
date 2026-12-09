@@ -20,11 +20,11 @@ cargo build --release
 echo '{"protocol":1,"id":1,"method":"manifest"}' | target/release/shapesetter-plugin-bambu
 ```
 
-Shape Setter finds it by name (`shapesetter-plugin-bambu`) on `SHAPESETTER_PLUGIN_PATH`, beside the app, or in `~/Library/Application Support/ShapeSetter/Plugins`.
+Shape Setter finds it by name (`shapesetter-plugin-bambu`) on `SHAPESETTER_PLUGIN_PATH`, beside the app, or in `~/Library/Application Support/ShapeSetter/Plugins`. Its manifest names Bambu Studio as the app its projects open in (bundle id, app name, where to read the version), so a host knows nothing about Bambu Studio itself; see [spec/slicer.md](spec/slicer.md).
 
 ## In a browser
 
-`make web` builds the plugin for the web: a WebAssembly module, the worker script that runs it, and Bambu Studio's presets split into one pack per printer family. The worker fetches a family's pack when a printer of that family is first used. Shape Studio runs it in a Web Worker and talks to it over messages. It answers as the native plugin does, without printer discovery. See [spec/web.md](spec/web.md) for how a host loads it, the pack layout and the sizes.
+`make web` builds the plugin for the web: a WebAssembly module, the worker script that runs it, and Bambu Studio's presets split into one pack per printer family. The worker fetches a family's pack when a printer of that family is first used, unless the host has already supplied it through the protocol's `presetPack` and `addPresetPack`. Shape Studio runs it in a Web Worker and talks to it over messages. It answers as the native plugin does, without printer discovery. See [spec/web.md](spec/web.md) for how a host loads it, the pack layout and the sizes.
 
 ## Development
 
@@ -32,10 +32,11 @@ Needs Rust (the version in `rust-toolchain.toml`, with its `wasm32-unknown-unkno
 
 - `tests/fixtures.rs` rebuilds eight projects that Bambu Studio accepted (`tests/fixtures`) and compares every setting, the purge matrix, geometry, placement and object overrides;
 - `tests/purge.rs` checks the purge port against saved Bambu projects;
-- `tests/conformance.rs` runs the protocol's conformance checks;
+- `tests/conformance.rs` runs the protocol's conformance checks with files as paths and inline, and against the web mode with the host supplying packs, and checks the declared slicer;
+- `tests/slicer.rs` checks the Bambu Studio version a host passes ([spec/slicer.md](spec/slicer.md));
 - `tests/packs.rs` checks the preset packs and the web mode natively;
 - `tests/source.rs` checks the source link each build gives, at the tag `make` built it from ([spec/source.md](spec/source.md));
-- `make web/test` runs the web build in a worker against a local server: `web/test/` and `tests/web.rs` (conformance over messages, and the same answers as native).
+- `make web/test` runs the web build in a worker against a local server: `web/test/` and `tests/web.rs` (conformance over messages in inline mode, with packs fetched and supplied by the host, and the same answers as native).
 
 `tools/` holds the Python research tools the Rust code was ported from, kept as the reference. A change to what the exporter writes should also be opened once in Bambu Studio.
 

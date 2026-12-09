@@ -12,6 +12,8 @@
 // messages (PROTOCOL.md, "Over messages (browser workers)"): post one request as a JSON string,
 // get one response string back, in order. When a request names a printer whose family's presets
 // aren't loaded yet, the worker fetches that family's pack from `presets` first, once per family.
+// A host may instead supply packs itself with the protocol's `presetPack` and `addPresetPack`
+// (the manifest's `presetPacks`); a pack the host added is never fetched.
 
 const config = new URL(self.location.href).searchParams;
 const wasmUrl = new URL(config.get("wasm") ?? "shapesetter-plugin-bambu.wasm", self.location.href);

@@ -85,6 +85,19 @@ pub fn file_name(family: &str) -> String {
     format!("{BUNDLED_VERSION}/{}.json", slug.trim_matches('-'))
 }
 
+/// A family's pack id for the protocol's `presetPack`: its path under the presets base URL without
+/// `.json` (`02.09.02.62/bambu-lab-p2s`). The Bambu Studio version is in it, so new content gets a
+/// new id and a host can cache a pack by id for good.
+pub fn pack_id(family: &str) -> String {
+    file_name(family).trim_end_matches(".json").to_string()
+}
+
+/// A family's pack path among the files `make web` publishes (`presets/02.09.02.62/bambu-lab-p2s.json`),
+/// the `path` the protocol's `presetPack` names.
+pub fn published_path(family: &str) -> String {
+    format!("presets/{}", file_name(family))
+}
+
 /// Every family's pack, from a library holding all the presets (the native bundle).
 pub fn build(lib: &Library) -> Vec<Pack> {
     lib.families().into_iter().map(|(family, machines)| build_one(lib, family, machines)).collect()
@@ -156,6 +169,8 @@ mod tests {
     fn names_packs_by_version_and_family() {
         assert_eq!(file_name("Bambu Lab P2S"), format!("{BUNDLED_VERSION}/bambu-lab-p2s.json"));
         assert_eq!(file_name("Bambu Lab A1 mini"), format!("{BUNDLED_VERSION}/bambu-lab-a1-mini.json"));
+        assert_eq!(pack_id("Bambu Lab P2S"), format!("{BUNDLED_VERSION}/bambu-lab-p2s"));
+        assert_eq!(published_path("Bambu Lab P2S"), format!("presets/{BUNDLED_VERSION}/bambu-lab-p2s.json"));
     }
 
     #[test]

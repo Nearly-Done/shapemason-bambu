@@ -4,6 +4,7 @@ use std::borrow::Cow;
 use std::collections::{BTreeMap, BTreeSet};
 
 use serde_json::Value;
+use shapesetter_protocol::envelope::Empty;
 use shapesetter_protocol::serve::{Answer, Plugin, invalid};
 use shapesetter_protocol::*;
 
@@ -15,6 +16,7 @@ use crate::packs::{self, Pack};
 use crate::profiles::{BUNDLED_VERSION, Flat, Kind, Library};
 use crate::project::{self, Presets, Purge, Recipe, RecipeFilament};
 use crate::purge::FlushData;
+use crate::slicer;
 use crate::threemf::{self, HeightRange, ModelObject};
 
 pub const EXPORT_FORMAT: &str = "bambu-3mf";
@@ -93,7 +95,7 @@ impl Bambu {
     /// `purge` and `export` naming a machine whose family isn't loaded yet. `None` natively, and
     /// for anything this plugin will refuse anyway.
     pub fn pack_needed(&self, request: &str) -> Option<String> {
-        let loaded = self.loaded.as_ref()?;
+        self.loaded.as_ref()?;
         let req: Value = serde_json::from_str(request).ok()?;
         let params = req.get("params")?;
         let machine = match req.get("method")?.as_str()? {
@@ -102,11 +104,18 @@ impl Bambu {
             _ => return None,
         }
         .as_str()?;
+        self.missing_family(machine).map(|family| packs::file_name(&family))
+    }
+
+    /// The family of a known machine whose pack hasn't been added yet, in the web build. `None`
+    /// natively, for a machine this plugin doesn't have, and once the family is loaded.
+    fn missing_family(&self, machine: &str) -> Option<String> {
+        let loaded = self.loaded.as_ref()?;
         if !self.lib.machine_names().iter().any(|n| n == machine) {
             return None;
         }
         let family = self.lib.family(machine)?;
-        (!loaded.contains(&family)).then(|| packs::file_name(&family))
+        (!loaded.contains(&family)).then_some(family)
     }
 
     /// In the web build, refuse to answer for a machine whose presets aren't loaded, rather than
@@ -354,7 +363,41 @@ impl Plugin for Bambu {
                 name: "Bambu Studio project".into(),
                 extension: "3mf".into(),
             }],
+            slicers: vec![slicer::bambu_studio(EXPORT_FORMAT)],
+            // The web build keeps its presets in packs: a host may supply them (`presetPack`,
+            // `addPresetPack`), and the worker fetches any it hasn't been given.
+            preset_packs: self.loaded.is_some().then_some(PresetPacks { fetches: true }),
         }
+    }
+
+    fn preset_pack(&mut self, p: MachineParams) -> Answer<PresetPackResult> {
+        self.machine_flat(&p.machine)?;
+        Ok(PresetPackResult {
+            needed: self.missing_family(&p.machine).map(|family| PackRef {
+                id: packs::pack_id(&family),
+                path: packs::published_path(&family),
+                bytes: None,
+            }),
+        })
+    }
+
+    fn add_preset_pack(&mut self, p: AddPresetPackParams) -> Answer<Empty> {
+        if self.loaded.is_none() {
+            return Err(invalid("this build carries every preset and takes no packs"));
+        }
+        let family = self
+            .lib
+            .families()
+            .into_keys()
+            .find(|f| packs::pack_id(f) == p.id)
+            .ok_or_else(|| invalid(format!("{:?} isn't a preset pack of this plugin's release", p.id)))?;
+        let bytes = p.file.read().map_err(invalid)?;
+        let pack = Pack::read(&bytes).map_err(invalid)?;
+        if pack.family != family {
+            return Err(invalid(format!("pack {} holds the {}, not the {family}", p.id, pack.family)));
+        }
+        self.add_pack(&bytes).map_err(invalid)?;
+        Ok(Empty {})
     }
 
     fn machines(&mut self) -> Answer<MachinesResult> {
@@ -484,7 +527,18 @@ impl Plugin for Bambu {
         self.need_presets(&p.job.machine.id)?;
         let (recipe, objects) = self.recipe(&p, &mut warnings)?;
         let presets = Presets::load(&self.lib, &recipe).map_err(|e| invalid(e.to_string()))?;
-        let version = p.slicer_version.clone().unwrap_or_else(|| BUNDLED_VERSION.to_string());
+        // The host passes the installed slicer's version as it read it; only a Bambu Studio
+        // version is written into the project.
+        let version = match p.slicer_version.as_deref() {
+            Some(v) if slicer::is_version(v) => v.to_string(),
+            Some(v) => {
+                warnings.push(format!(
+                    "{v:?} isn't a Bambu Studio version; the file is written for Bambu Studio {BUNDLED_VERSION}"
+                ));
+                BUNDLED_VERSION.to_string()
+            }
+            None => BUNDLED_VERSION.to_string(),
+        };
         if version != BUNDLED_VERSION {
             warnings.push(format!(
                 "presets are from Bambu Studio {BUNDLED_VERSION}; the file is written for {version}, which may reset settings it changed"

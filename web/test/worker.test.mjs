@@ -104,6 +104,25 @@ test("fetches a family's pack once, when a printer of it is first used", async (
   await w.terminate();
 });
 
+test("declares host-supplied packs, and never fetches a pack the host added", async () => {
+  const w = startWorker(server.url);
+  const manifest = JSON.parse(await w.send(req(1, "manifest")));
+  assert.deepEqual(manifest.result.presetPacks, { fetches: true });
+  assert.equal(manifest.result.slicers[0].name, "Bambu Studio");
+
+  const machine = "Bambu Lab H2S 0.4 nozzle";
+  const { needed } = JSON.parse(await w.send(req(2, "presetPack", { machine }))).result;
+  assert.match(needed.path, /^presets\/[0-9.]+\/bambu-lab-h2s\.json$/);
+  const hitsBefore = server.hits.get(`/${needed.path}`) ?? 0;
+  const bytes = await readFile(join(webDir, needed.path));
+  const added = JSON.parse(await w.send(req(3, "addPresetPack", { id: needed.id, file: { base64: bytes.toString("base64") } })));
+  assert.deepEqual(added.result, {});
+  assert.deepEqual(JSON.parse(await w.send(req(4, "presetPack", { machine }))).result, {});
+  assert.ok(JSON.parse(await w.send(req(5, "presets", { machine }))).result.materials.length > 50);
+  assert.equal(server.hits.get(`/${needed.path}`) ?? 0, hitsBefore, "the host's pack is used, not fetched");
+  await w.terminate();
+});
+
 test("says so when a pack can't be fetched, and recovers once it can", async () => {
   const w = startWorker(server.url, "?presets=missing/");
   const reply = JSON.parse(await w.send(req(11, "presets", { machine: P2S })));
