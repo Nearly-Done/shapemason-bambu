@@ -337,7 +337,7 @@ impl Plugin for Bambu {
             name: "Bambu Lab".into(),
             version: env!("CARGO_PKG_VERSION").into(),
             licence: "AGPL-3.0-only".into(),
-            source: env!("CARGO_PKG_REPOSITORY").into(),
+            source: crate::SOURCE.into(),
             protocols: vec![PROTOCOL_VERSION],
             capabilities: vec![
                 Capability::Machines,

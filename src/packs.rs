@@ -61,9 +61,14 @@ pub struct Index {
     pub packs: Vec<IndexEntry>,
 }
 
-/// The licence the presets are under, and where their source is.
+/// The licence the presets are under, and where their source is. The index gives this build's
+/// source link, at its tag ([`crate::SOURCE`]).
 pub const LICENCE: &str = "AGPL-3.0-only";
-pub const SOURCE: &str = env!("CARGO_PKG_REPOSITORY");
+pub const SOURCE: &str = crate::SOURCE;
+/// The source link inside each pack: the repository, without a tag. A pack's path holds only the
+/// Bambu Studio version and its URL must never change content, so a pack can't name the plugin
+/// tag it was built with; the index next to it does.
+pub const PACK_SOURCE: &str = crate::source::REPOSITORY;
 
 /// A family's pack path under the presets base URL: the Bambu Studio version, then the family
 /// in lower case with dashes (`02.09.02.62/bambu-lab-p2s.json`). The version is in the path so a
@@ -109,7 +114,7 @@ fn build_one(lib: &Library, family: String, machines: Vec<String>) -> Pack {
         family,
         machines,
         licence: LICENCE.into(),
-        source: SOURCE.into(),
+        source: PACK_SOURCE.into(),
         process,
         filament,
     }

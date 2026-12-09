@@ -6,6 +6,12 @@ CARGO ?= cargo
 WASM := target/wasm32-unknown-unknown/web/shapesetter_plugin_bambu.wasm
 WEB := target/web
 
+# The tag this build is made from, for its source link (NOTICE.md, "Source"; src/source.rs): the
+# tag at HEAD when the tracked files are unchanged, else empty, which gives an untagged
+# development build that links the repository itself. Override with SHAPESETTER_BAMBU_TAG=<tag>.
+SHAPESETTER_BAMBU_TAG ?= $(shell git diff --quiet HEAD 2>/dev/null && git describe --tags --exact-match HEAD 2>/dev/null)
+export SHAPESETTER_BAMBU_TAG
+
 .DEFAULT_GOAL := help
 .PHONY: help check fmt lint test build web web/test
 

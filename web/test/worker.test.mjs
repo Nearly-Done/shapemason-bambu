@@ -27,6 +27,21 @@ test("leaves discovery out of its manifest and refuses it", async () => {
   await w.terminate();
 });
 
+test("names the public repo at the build's tag as its source, in the manifest and the preset index", async () => {
+  // `make` exports the tag it built with; an untagged build links the repository itself.
+  const repo = "https://github.com/Nearly-Done/shapesetter-bambu";
+  const tag = (process.env.SHAPESETTER_BAMBU_TAG ?? "").trim();
+  const source = tag ? `${repo}/tree/${tag}` : repo;
+  const w = startWorker(server.url);
+  const manifest = JSON.parse(await w.send(req(1, "manifest")));
+  assert.equal(manifest.result.source, source);
+  assert.equal(manifest.result.licence, "AGPL-3.0-only");
+  await w.terminate();
+  const index = JSON.parse(await readFile(join(webDir, "presets/index.json"), "utf8"));
+  assert.equal(index.source, source);
+  assert.equal(index.licence, "AGPL-3.0-only");
+});
+
 test("answers a message that isn't a string as an invalid request", async () => {
   const w = startWorker(server.url);
   for (const message of [{ protocol: 1, id: 1, method: "manifest" }, 42, null]) {

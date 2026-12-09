@@ -9,7 +9,7 @@
 - writes a Bambu Studio project 3MF that opens with every setting applied, nothing flagged;
 - finds Bambu printers on the local network by listening for the announcements they broadcast (it sends nothing to a printer).
 
-It carries Bambu Studio 2.09.02.62's presets and data and ports parts of its code, so it is licensed, like Bambu Studio, under the [GNU AGPL v3](LICENSE). See [NOTICE.md](NOTICE.md) for what comes from Bambu Studio and what was changed, and [FORMAT.md](FORMAT.md) for the project format it writes.
+It carries Bambu Studio 2.09.02.62's presets and data and ports parts of its code, so it is licensed, like Bambu Studio, under the [GNU AGPL v3](LICENSE). Every build links its source in this repo at the tag it was built from. See [NOTICE.md](NOTICE.md) for the source offer and for what comes from Bambu Studio and what was changed, and [FORMAT.md](FORMAT.md) for the project format it writes.
 
 ## Running it
 
@@ -34,6 +34,7 @@ Needs Rust (the version in `rust-toolchain.toml`, with its `wasm32-unknown-unkno
 - `tests/purge.rs` checks the purge port against saved Bambu projects;
 - `tests/conformance.rs` runs the protocol's conformance checks;
 - `tests/packs.rs` checks the preset packs and the web mode natively;
+- `tests/source.rs` checks the source link each build gives, at the tag `make` built it from ([spec/source.md](spec/source.md));
 - `make web/test` runs the web build in a worker against a local server: `web/test/` and `tests/web.rs` (conformance over messages, and the same answers as native).
 
 `tools/` holds the Python research tools the Rust code was ported from, kept as the reference. A change to what the exporter writes should also be opened once in Bambu Studio.

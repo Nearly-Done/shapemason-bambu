@@ -7,7 +7,7 @@ fn main() -> std::io::Result<()> {
             "shapesetter-plugin-bambu {} (AGPL-3.0-only; presets from Bambu Studio {}); source: {}",
             env!("CARGO_PKG_VERSION"),
             shapesetter_bambu::profiles::BUNDLED_VERSION,
-            env!("CARGO_PKG_REPOSITORY")
+            shapesetter_bambu::SOURCE
         );
         return Ok(());
     }
