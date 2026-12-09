@@ -1,13 +1,15 @@
 //! The web build, run as a browser runs it: the wasm module in a worker (Node's, shimmed to a
 //! browser worker by `web/test/node-worker.mjs`) fetching its preset packs from a local HTTP
-//! server, reached over messages through `web/test/relay.mjs`. Needs `make web` and Node, so the
-//! tests are ignored by a plain `cargo test`; `make web/test` (part of `make check`) runs them.
+//! server, reached over messages through `web/test/relay.mjs`, which passes each line through.
+//! Needs `make web` and Node, so the tests are ignored by a plain `cargo test`; `make web/test`
+//! (part of `make check`) runs them.
 
 use std::io::{BufRead, BufReader, Read, Write};
 use std::path::PathBuf;
 use std::process::{Child, ChildStdin, ChildStdout, Command, Stdio};
 
 use serde_json::{Value, json};
+use shapesetter_plugin_conformance::{FileMode, Options};
 
 fn relay() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("web/test/relay.mjs")
@@ -48,18 +50,41 @@ impl Drop for Program {
     }
 }
 
-#[test]
-#[ignore = "needs `make web` and Node; run by `make web/test`"]
-fn web_build_conforms_over_messages() {
-    let scratch = shapesetter_plugin_conformance::scratch_dir("bambu-web");
-    let report = shapesetter_plugin_conformance::run(&relay(), &scratch);
+fn web_dir() -> PathBuf {
+    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("target/web")
+}
+
+fn conforms(tag: &str, options: &Options) -> Vec<String> {
+    let scratch = shapesetter_plugin_conformance::scratch_dir(tag);
+    let report = shapesetter_plugin_conformance::run_program(&relay(), &scratch, options);
     let _ = std::fs::remove_dir_all(&scratch);
     for c in &report.checks {
         println!("{} {} {}", if c.passed { "ok" } else { "FAIL" }, c.name, c.detail);
     }
     assert!(report.passed(), "{:#?}", report.checks);
-    let names: Vec<&str> = report.checks.iter().map(|c| c.name.as_str()).collect();
-    assert!(names.contains(&"refuses discover"), "the web build must leave discovery out: {names:?}");
+    report.checks.iter().map(|c| format!("{}: {}", c.name, c.detail)).collect()
+}
+
+/// The checks as a web host runs them: every file inline, and the worker fetching its own packs.
+#[test]
+#[ignore = "needs `make web` and Node; run by `make web/test`"]
+fn web_build_conforms_over_messages() {
+    let checks = conforms("bambu-web", &Options::default().with_files(FileMode::Inline));
+    let has = |prefix: &str| checks.iter().any(|c| c.starts_with(prefix));
+    assert!(has("refuses discover"), "the web build must leave discovery out: {checks:?}");
+    assert!(has("addPresetPack: left to the plugin to fetch"), "{checks:?}");
+}
+
+/// The same with every pack supplied by the host from the published files (`presetPack`,
+/// `addPresetPack`), as Shape Studio supplies them from its own deploy: a host-added pack is used.
+#[test]
+#[ignore = "needs `make web` and Node; run by `make web/test`"]
+fn web_build_conforms_with_packs_from_the_host() {
+    let options = Options::default().with_files(FileMode::Inline).with_pack_dir(web_dir());
+    let checks = conforms("bambu-web-packs", &options);
+    let has = |prefix: &str| checks.iter().any(|c| c.starts_with(prefix));
+    assert!(has("addPresetPack: ") && !has("addPresetPack: left"), "{checks:?}");
+    assert!(has("presetPack after addPresetPack"), "{checks:?}");
 }
 
 /// Every printer's presets, setting map and default purge, and an export, answered by the web

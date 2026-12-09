@@ -4,7 +4,8 @@ How this plugin works where the code alone doesn't say. One file per topic; chan
 
 | File | Covers |
 | --- | --- |
+| [slicer.md](slicer.md) | Bambu Studio as the manifest's slicer: how a host finds it and reads its version, and the version check on `export` |
 | [source.md](source.md) | The AGPL source offer: the public repo is the source for every build, and the link each build gives to the tag it was built from |
-| [web.md](web.md) | The web build: the wasm module and its worker, how a host loads it, preset packs per printer family and their sizes, what differs from native |
+| [web.md](web.md) | The web build: the wasm module and its worker, how a host loads it, preset packs per printer family (fetched, or supplied by the host) and their sizes, what differs from native |
 
 The project format the plugin writes is in [FORMAT.md](../FORMAT.md), and what comes from Bambu Studio is in [NOTICE.md](../NOTICE.md).
