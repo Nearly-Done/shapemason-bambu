@@ -7,6 +7,9 @@ license = "AGPL-3.0-only"
 repository = "https://github.com/Nearly-Done/shapesetter-bambu"
 publish = false
 
+[workspace]
+members = [".", "web"]
+
 [lib]
 name = "shapesetter_bambu"
 
@@ -18,8 +21,15 @@ path = "src/main.rs"
 shapesetter-protocol = { git = "ssh://git@github.com/Nearly-Done/shapesetter-plugin-protocol.git", tag = "v0.2.0" }
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["preserve_order"] }
-zip = { version = "9", default-features = false, features = ["deflate"] }
 include_dir = "0.7"
+uuid = "1"
+flate2 = "1"
+
+# Native only: random part ids from the OS, listening for printers, and the zip crate (which on
+# wasm32 always pulls in wasm-bindgen through getrandom). The web build gets its randomness from
+# the worker (src/platform.rs), has no discovery, and writes zips itself (src/zipwrite.rs).
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+zip = { version = "9", default-features = false, features = ["deflate"] }
 uuid = { version = "1", features = ["v4"] }
 socket2 = { version = "0.6", features = ["all"] }
 
@@ -33,3 +43,9 @@ all = { level = "warn", priority = -1 }
 lto = true
 codegen-units = 1
 strip = true
+
+# The web build (`make web`): optimised for size, since the module is downloaded; it answers in a
+# worker, off the page's main thread.
+[profile.web]
+inherits = "release"
+opt-level = "z"

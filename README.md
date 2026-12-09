@@ -22,14 +22,20 @@ echo '{"protocol":1,"id":1,"method":"manifest"}' | target/release/shapesetter-pl
 
 Shape Setter finds it by name (`shapesetter-plugin-bambu`) on `SHAPESETTER_PLUGIN_PATH`, beside the app, or in `~/Library/Application Support/ShapeSetter/Plugins`.
 
+## In a browser
+
+`make web` builds the plugin for the web: a WebAssembly module, the worker script that runs it, and Bambu Studio's presets split into one pack per printer family. The worker fetches a family's pack when a printer of that family is first used. Shape Studio runs it in a Web Worker and talks to it over messages. It answers as the native plugin does, without printer discovery. See [spec/web.md](spec/web.md) for how a host loads it, the pack layout and the sizes.
+
 ## Development
 
-Needs Rust (the version in `rust-toolchain.toml`). The protocol and its conformance checks come from the protocol repo by git tag; while that repo is private, Cargo fetches it over SSH with your GitHub key. `make check` runs rustfmt, clippy and the tests:
+Needs Rust (the version in `rust-toolchain.toml`, with its `wasm32-unknown-unknown` target) and, for the web build's tests, Node 22 or later. The protocol and its conformance checks come from the protocol repo by git tag; while that repo is private, Cargo fetches it over SSH with your GitHub key. `make check` runs rustfmt, clippy (native and wasm32) and the tests:
 
 - `tests/fixtures.rs` rebuilds eight projects that Bambu Studio accepted (`tests/fixtures`) and compares every setting, the purge matrix, geometry, placement and object overrides;
 - `tests/purge.rs` checks the purge port against saved Bambu projects;
-- `tests/conformance.rs` runs the protocol's conformance checks.
+- `tests/conformance.rs` runs the protocol's conformance checks;
+- `tests/packs.rs` checks the preset packs and the web mode natively;
+- `make web/test` runs the web build in a worker against a local server: `web/test/` and `tests/web.rs` (conformance over messages, and the same answers as native).
 
 `tools/` holds the Python research tools the Rust code was ported from, kept as the reference. A change to what the exporter writes should also be opened once in Bambu Studio.
 
-Updating to a newer Bambu Studio: replace `data/profiles` and `data/flush` with its `resources/profiles/BBL` (and `BBL.json`) and `resources/flush`, rebuild `data/settings-dictionary.json` with `tools/build_dictionary.py`, update `BUNDLED_VERSION` in `src/profiles.rs` and NOTICE.md, and rerun the tests.
+Updating to a newer Bambu Studio: replace `data/profiles` and `data/flush` with its `resources/profiles/BBL` (and `BBL.json`) and `resources/flush`, rebuild `data/settings-dictionary.json` with `tools/build_dictionary.py`, update `BUNDLED_VERSION` in `src/profiles.rs` and NOTICE.md, rerun the tests, and update the pack sizes in spec/web.md.
