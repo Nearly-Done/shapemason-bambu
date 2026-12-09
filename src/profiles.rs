@@ -4,7 +4,7 @@
 //! Bambu applies a preset as: its parent (flattened), then its `include` templates, then its own
 //! keys (PresetBundle.cpp, `load_vendor_configs_from_json`). Port of `tools/flatten_presets.py`.
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::path::Path;
 use std::sync::OnceLock;
 
@@ -13,7 +13,36 @@ use serde_json::{Map, Value};
 
 /// Bambu Studio's own presets (resources/profiles/BBL at the version in `BUNDLED_VERSION`),
 /// unmodified.
+#[cfg(not(target_arch = "wasm32"))]
 static BUNDLED: Dir<'static> = include_dir!("$CARGO_MANIFEST_DIR/data/profiles/BBL");
+
+/// The web build carries only the machine presets (every printer, so `machines` answers at once);
+/// the process and filament presets come in per-family packs when a printer is chosen
+/// ([`crate::packs`], spec/web.md).
+#[cfg(target_arch = "wasm32")]
+static BUNDLED_MACHINES: Dir<'static> = include_dir!("$CARGO_MANIFEST_DIR/data/profiles/BBL/machine");
+
+/// The JSON files built into this build, by kind.
+fn bundled_files() -> Vec<(Kind, &'static [u8])> {
+    let mut files = vec![];
+    #[cfg(not(target_arch = "wasm32"))]
+    for kind in [Kind::Machine, Kind::Process, Kind::Filament] {
+        if let Some(dir) = BUNDLED.get_dir(kind.dir()) {
+            for f in dir.files() {
+                if f.path().extension().is_some_and(|e| e == "json") {
+                    files.push((kind, f.contents()));
+                }
+            }
+        }
+    }
+    #[cfg(target_arch = "wasm32")]
+    for f in BUNDLED_MACHINES.files() {
+        if f.path().extension().is_some_and(|e| e == "json") {
+            files.push((Kind::Machine, f.contents()));
+        }
+    }
+    files
+}
 
 /// The Bambu Studio release the bundled presets come from.
 pub const BUNDLED_VERSION: &str = "02.09.02.62";
@@ -29,7 +58,7 @@ pub enum Kind {
 }
 
 impl Kind {
-    fn dir(self) -> &'static str {
+    pub fn dir(self) -> &'static str {
         match self {
             Kind::Machine => "machine",
             Kind::Process => "process",
@@ -71,6 +100,7 @@ pub fn first_str(v: &Value) -> Option<&str> {
 }
 
 /// Every preset of one vendor folder, by kind and name, plus the printer models.
+#[derive(Clone)]
 pub struct Library {
     raw: HashMap<(Kind, String), Map<String, Value>>,
     models: HashMap<String, Map<String, Value>>,
@@ -82,19 +112,77 @@ impl Library {
     /// The presets bundled with the plugin.
     pub fn bundled() -> &'static Library {
         static LIB: OnceLock<Library> = OnceLock::new();
-        LIB.get_or_init(|| {
-            let mut files = vec![];
-            for kind in [Kind::Machine, Kind::Process, Kind::Filament] {
-                if let Some(dir) = BUNDLED.get_dir(kind.dir()) {
-                    for f in dir.files() {
-                        if f.path().extension().is_some_and(|e| e == "json") {
-                            files.push((kind, f.contents()));
-                        }
-                    }
+        LIB.get_or_init(|| Library::from_files(bundled_files()))
+    }
+
+    /// The same library with only its machine presets and printer models: what the web build
+    /// starts with.
+    pub fn machines_only(&self) -> Library {
+        Library {
+            raw: self
+                .raw
+                .iter()
+                .filter(|((k, _), _)| *k == Kind::Machine)
+                .map(|(k, v)| (k.clone(), v.clone()))
+                .collect(),
+            models: self.models.clone(),
+            machine_names: self.machine_names.clone(),
+        }
+    }
+
+    /// Add process or filament presets (from a preset pack), each a preset file's object with its
+    /// `name`. A preset already present is replaced. Machine presets are built in and not added.
+    pub fn add_presets(&mut self, kind: Kind, presets: impl IntoIterator<Item = Map<String, Value>>) {
+        if kind == Kind::Machine {
+            return;
+        }
+        for d in presets {
+            if let Some(name) = d.get("name").and_then(Value::as_str).map(str::to_string) {
+                self.raw.insert((kind, name), d);
+            }
+        }
+    }
+
+    /// A preset as its file has it, unflattened.
+    pub fn raw(&self, kind: Kind, name: &str) -> Option<&Map<String, Value>> {
+        self.raw.get(&(kind, name.to_string()))
+    }
+
+    /// The printer family (Bambu's printer model, `Bambu Lab P2S`) a machine preset belongs to.
+    pub fn family(&self, machine: &str) -> Option<String> {
+        self.resolve(Kind::Machine, machine)?.first("printer_model").map(str::to_string)
+    }
+
+    /// Every family with the machine presets a user can pick in it, by family name.
+    pub fn families(&self) -> BTreeMap<String, Vec<String>> {
+        let mut out: BTreeMap<String, Vec<String>> = BTreeMap::new();
+        for m in &self.machine_names {
+            if let Some(f) = self.family(m) {
+                out.entry(f).or_default().push(m.clone());
+            }
+        }
+        out
+    }
+
+    /// Add `name` and every preset it reads (parents and `include` templates, all the way up) to
+    /// `out`: what a library needs to flatten it.
+    pub fn closure(&self, kind: Kind, name: &str, out: &mut BTreeSet<String>) {
+        let Some(d) = self.raw.get(&(kind, name.to_string())) else { return };
+        if !out.insert(name.to_string()) {
+            return;
+        }
+        if let Some(parent) = d.get("inherits").and_then(Value::as_str).filter(|p| !p.is_empty()) {
+            self.closure(kind, parent, out);
+        }
+        match d.get("include") {
+            Some(Value::String(s)) => self.closure(kind, s, out),
+            Some(Value::Array(a)) => {
+                for inc in a.iter().filter_map(Value::as_str) {
+                    self.closure(kind, inc, out);
                 }
             }
-            Library::from_files(files)
-        })
+            _ => {}
+        }
     }
 
     /// The presets in a Bambu Studio `profiles/BBL` folder (an installed Bambu Studio's, or a

@@ -9,6 +9,7 @@
 
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
+#[cfg(not(target_arch = "wasm32"))]
 use std::io::{Cursor, Write};
 
 use serde_json::{Map, Value};
@@ -191,7 +192,7 @@ pub fn write(p: &ProjectFile) -> std::io::Result<Vec<u8>> {
         let _ = write!(
             meta,
             "    <metadata face_count=\"{faces}\"/>\n    <part id=\"{mid}\" subtype=\"normal_part\" uuid=\"{}\">\n      <metadata key=\"name\" value=\"{name}\"/>\n      <metadata key=\"matrix\" value=\"1 0 0 0 0 1 0 0 0 0 1 0 0 0 0 1\"/>\n      <mesh_stat face_count=\"{faces}\" edges_fixed=\"0\" degenerate_facets=\"0\" facets_removed=\"0\" facets_reversed=\"0\" backwards_edges=\"0\"/>\n    </part>\n  </object>\n",
-            uuid::Uuid::new_v4()
+            crate::platform::new_uuid()
         );
         let _ = write!(
             inst,
@@ -241,13 +242,22 @@ pub fn write(p: &ProjectFile) -> std::io::Result<Vec<u8>> {
         format!("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<config>\n  <header>\n    <header_item key=\"X-BBL-Client-Type\" value=\"slicer\"/>\n    <header_item key=\"X-BBL-Client-Version\" value=\"{v}\"/>\n  </header>\n</config>\n"),
     ));
 
-    let mut zip = zip::ZipWriter::new(Cursor::new(Vec::new()));
-    let opts = zip::write::SimpleFileOptions::default().compression_method(zip::CompressionMethod::Deflated);
-    for (name, text) in files {
-        zip.start_file(name, opts).map_err(std::io::Error::other)?;
-        zip.write_all(text.as_bytes())?;
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        let mut zip = zip::ZipWriter::new(Cursor::new(Vec::new()));
+        let opts = zip::write::SimpleFileOptions::default().compression_method(zip::CompressionMethod::Deflated);
+        for (name, text) in files {
+            zip.start_file(name, opts).map_err(std::io::Error::other)?;
+            zip.write_all(text.as_bytes())?;
+        }
+        Ok(zip.finish().map_err(std::io::Error::other)?.into_inner())
     }
-    Ok(zip.finish().map_err(std::io::Error::other)?.into_inner())
+    // The same entries, through the web build's own writer (src/zipwrite.rs).
+    #[cfg(target_arch = "wasm32")]
+    {
+        let entries: Vec<(&str, &[u8])> = files.iter().map(|(n, t)| (*n, t.as_bytes())).collect();
+        crate::zipwrite::deflated(&entries)
+    }
 }
 
 /// `project_settings.config` as Bambu writes it: JSON with four-space indents.

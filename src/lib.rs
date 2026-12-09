@@ -6,11 +6,15 @@
 //! Copyright (C) Bambu Lab and AGPL-3.0 licensed; see NOTICE.md.
 
 pub mod dictionary;
+#[cfg(not(target_arch = "wasm32"))]
 pub mod discovery;
 pub mod mapping;
+pub mod packs;
+pub mod platform;
 pub mod plugin;
 pub mod profiles;
 pub mod project;
 pub mod purge;
 pub mod stl;
 pub mod threemf;
+pub mod zipwrite;

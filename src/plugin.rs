@@ -1,14 +1,17 @@
 //! The plugin's answers to the Shape Setter protocol.
 
-use std::collections::BTreeMap;
+use std::borrow::Cow;
+use std::collections::{BTreeMap, BTreeSet};
 
 use serde_json::Value;
 use shapesetter_protocol::serve::{Answer, Plugin, invalid};
 use shapesetter_protocol::*;
 
 use crate::dictionary::Dictionary;
+#[cfg(not(target_arch = "wasm32"))]
 use crate::discovery;
 use crate::mapping::{MAPPINGS, find};
+use crate::packs::{self, Pack};
 use crate::profiles::{BUNDLED_VERSION, Flat, Kind, Library};
 use crate::project::{self, Presets, Purge, Recipe, RecipeFilament};
 use crate::purge::FlushData;
@@ -33,14 +36,23 @@ const OPEN_MODELS: &[&str] = &["Bambu Lab A1", "Bambu Lab A1 mini", "Bambu Lab P
 const FILAMENT_SLOTS: u32 = 16;
 
 pub struct Bambu {
-    lib: &'static Library,
+    lib: Cow<'static, Library>,
     dict: &'static Dictionary,
     flush: FlushData,
+    /// `None` natively, where every preset is built in. In the web build, the printer families
+    /// whose preset packs have been added ([`Bambu::add_pack`]).
+    loaded: Option<BTreeSet<String>>,
 }
 
 impl Default for Bambu {
+    /// The native plugin: every preset built in, and discovery.
     fn default() -> Self {
-        Bambu { lib: Library::bundled(), dict: Dictionary::bundled(), flush: FlushData::bundled() }
+        Bambu {
+            lib: Cow::Borrowed(Library::bundled()),
+            dict: Dictionary::bundled(),
+            flush: FlushData::bundled(),
+            loaded: None,
+        }
     }
 }
 
@@ -54,6 +66,61 @@ fn num(f: &Flat, key: &str) -> Option<f64> {
 }
 
 impl Bambu {
+    /// The plugin as the web build runs it: machine presets only, process and filament presets
+    /// added one family at a time ([`Bambu::add_pack`]), and no discovery. Natively (for tests) it
+    /// starts from the same machine presets.
+    pub fn web() -> Self {
+        #[cfg(target_arch = "wasm32")]
+        let lib = Library::bundled().clone();
+        #[cfg(not(target_arch = "wasm32"))]
+        let lib = Library::bundled().machines_only();
+        Bambu { lib: Cow::Owned(lib), loaded: Some(BTreeSet::new()), ..Bambu::default() }
+    }
+
+    /// Add a family's preset pack (the bytes of its file). Gives the family.
+    pub fn add_pack(&mut self, bytes: &[u8]) -> Result<String, String> {
+        let pack = Pack::read(bytes)?;
+        let family = pack.family.clone();
+        pack.add_to(self.lib.to_mut());
+        if let Some(loaded) = &mut self.loaded {
+            loaded.insert(family.clone());
+        }
+        Ok(family)
+    }
+
+    /// The pack (its path under the presets base URL, as in [`packs::file_name`]) that must be
+    /// added before this request can be answered, if any: in the web build, for `presets`,
+    /// `purge` and `export` naming a machine whose family isn't loaded yet. `None` natively, and
+    /// for anything this plugin will refuse anyway.
+    pub fn pack_needed(&self, request: &str) -> Option<String> {
+        let loaded = self.loaded.as_ref()?;
+        let req: Value = serde_json::from_str(request).ok()?;
+        let params = req.get("params")?;
+        let machine = match req.get("method")?.as_str()? {
+            "presets" | "purge" => params.get("machine")?,
+            "export" => params.get("job")?.get("machine")?.get("id")?,
+            _ => return None,
+        }
+        .as_str()?;
+        if !self.lib.machine_names().iter().any(|n| n == machine) {
+            return None;
+        }
+        let family = self.lib.family(machine)?;
+        (!loaded.contains(&family)).then(|| packs::file_name(&family))
+    }
+
+    /// In the web build, refuse to answer for a machine whose presets aren't loaded, rather than
+    /// answer with none.
+    fn need_presets(&self, machine: &str) -> Answer<()> {
+        let Some(loaded) = &self.loaded else { return Ok(()) };
+        match self.lib.family(machine) {
+            Some(f) if !loaded.contains(&f) => {
+                Err((ErrorCode::Internal, format!("the presets for the {f} haven't been loaded")))
+            }
+            _ => Ok(()),
+        }
+    }
+
     fn machine_flat(&self, id: &str) -> Answer<Flat> {
         if !self.lib.machine_names().iter().any(|n| n == id) {
             return Err(invalid(format!("no Bambu printer named {id:?}")));
@@ -278,8 +345,10 @@ impl Plugin for Bambu {
                 Capability::SettingMap,
                 Capability::Purge,
                 Capability::Export,
-                Capability::Discovery,
-            ],
+            ]
+            .into_iter()
+            .chain(self.loaded.is_none().then_some(Capability::Discovery))
+            .collect(),
             export_formats: vec![ExportFormat {
                 id: EXPORT_FORMAT.into(),
                 name: "Bambu Studio project".into(),
@@ -301,6 +370,7 @@ impl Plugin for Bambu {
 
     fn presets(&mut self, p: MachineParams) -> Answer<PresetsResult> {
         let mach = self.machine_flat(&p.machine)?;
+        self.need_presets(&p.machine)?;
         let plate = self.default_plate(&mach);
         let process = self
             .lib
@@ -374,6 +444,7 @@ impl Plugin for Bambu {
             ..Recipe::default()
         };
         self.machine_flat(&p.machine)?;
+        self.need_presets(&p.machine)?;
         let machine = self.lib.resolve(Kind::Machine, &p.machine).expect("checked");
         let filaments = r
             .filaments
@@ -392,7 +463,11 @@ impl Plugin for Bambu {
         Ok(PurgeResult { matrix })
     }
 
+    #[cfg(not(target_arch = "wasm32"))]
     fn discover(&mut self, p: DiscoverParams) -> Answer<DiscoverResult> {
+        if self.loaded.is_some() {
+            return Err((ErrorCode::UnsupportedMethod, "a plugin in a browser can't listen for printers".into()));
+        }
         // Printers announce every few seconds; four catches each at least once.
         let timeout = std::time::Duration::from_millis(u64::from(p.timeout_ms.unwrap_or(4000).min(30_000)));
         let heard = discovery::listen(timeout)
@@ -405,8 +480,10 @@ impl Plugin for Bambu {
             return Err(invalid(format!("this plugin writes {EXPORT_FORMAT}, not {}", p.format)));
         }
         let mut warnings = vec![];
+        self.machine_flat(&p.job.machine.id)?;
+        self.need_presets(&p.job.machine.id)?;
         let (recipe, objects) = self.recipe(&p, &mut warnings)?;
-        let presets = Presets::load(self.lib, &recipe).map_err(|e| invalid(e.to_string()))?;
+        let presets = Presets::load(&self.lib, &recipe).map_err(|e| invalid(e.to_string()))?;
         let version = p.slicer_version.clone().unwrap_or_else(|| BUNDLED_VERSION.to_string());
         if version != BUNDLED_VERSION {
             warnings.push(format!(
@@ -435,7 +512,7 @@ impl Plugin for Bambu {
     }
 }
 
-/// Today's date (UTC) as `YYYY-MM-DD`.
+#[cfg(not(target_arch = "wasm32"))]
 impl Bambu {
     /// A heard announcement as the protocol's printer, with the model named as `machines` names it.
     pub fn printer(&self, a: discovery::Announcement) -> DiscoveredPrinter {
@@ -457,10 +534,9 @@ impl Bambu {
     }
 }
 
+/// Today's date (UTC) as `YYYY-MM-DD`.
 pub fn today() -> String {
-    let days =
-        std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs() / 86_400).unwrap_or(0)
-            as i64;
+    let days = crate::platform::days_since_epoch();
     // Howard Hinnant's civil_from_days.
     let z = days + 719_468;
     let era = z.div_euclid(146_097);

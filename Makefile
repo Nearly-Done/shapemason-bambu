@@ -1,24 +1,41 @@
-# Shape Setter plugin for Bambu Lab printers. Needs only Rust (rust-toolchain.toml).
+# Shape Setter plugin for Bambu Lab printers. Needs Rust (rust-toolchain.toml); the web build's
+# tests also need Node 22 or later.
 SHELL := /bin/bash
 CARGO ?= cargo
 
+WASM := target/wasm32-unknown-unknown/web/shapesetter_plugin_bambu.wasm
+WEB := target/web
+
 .DEFAULT_GOAL := help
-.PHONY: help check fmt lint test build
+.PHONY: help check fmt lint test build web web/test
 
 help: ## List targets
 	@grep -E '^[a-zA-Z/_-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-10s %s\n", $$1, $$2}'
 
-check: lint test ## Everything CI runs
+check: lint test web/test ## Everything CI runs
 
 fmt: ## Format the code
 	$(CARGO) fmt --all
 
-lint: ## rustfmt check and clippy with warnings as errors
+lint: ## rustfmt check and clippy with warnings as errors, natively and for the web build
 	$(CARGO) fmt --all -- --check
 	$(CARGO) clippy --all-targets --quiet -- -D warnings
+	$(CARGO) clippy -p shapesetter-bambu -p shapesetter-plugin-bambu-web --lib --target wasm32-unknown-unknown --quiet -- -D warnings
 
-test: ## Fixtures, purge and conformance tests
+test: ## Fixtures, purge, packs and conformance tests
 	$(CARGO) test --quiet
 
 build: ## Release build of the plugin
 	$(CARGO) build --release --quiet
+
+web: ## The web build in target/web: the plugin wasm, worker.js and the preset packs (spec/web.md)
+	$(CARGO) build -p shapesetter-plugin-bambu-web --profile web --target wasm32-unknown-unknown --quiet
+	mkdir -p $(WEB)
+	cp $(WASM) $(WEB)/shapesetter-plugin-bambu.wasm
+	cp web/worker.js $(WEB)/worker.js
+	$(CARGO) run --release --quiet --bin shapesetter-bambu-packs -- $(WEB)/presets > /dev/null
+	@echo "  wasm $$(wc -c < $(WEB)/shapesetter-plugin-bambu.wasm) bytes, $$(gzip -9c $(WEB)/shapesetter-plugin-bambu.wasm | wc -c) gzipped"
+
+web/test: web ## The web build in a worker over a local server: worker tests, conformance, same answers as native
+	node --test 'web/test/*.test.mjs'
+	$(CARGO) test --quiet --test web -- --ignored
