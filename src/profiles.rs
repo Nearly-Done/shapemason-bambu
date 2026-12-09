@@ -190,6 +190,14 @@ impl Library {
         self.models.get(name)
     }
 
+    /// The printer model (`Bambu Lab P1S`) a printer reporting `model_id` (`C12`) is.
+    pub fn model_for_id(&self, model_id: &str) -> Option<&str> {
+        self.models
+            .iter()
+            .find(|(_, m)| m.get("model_id").and_then(Value::as_str) == Some(model_id))
+            .map(|(name, _)| name.as_str())
+    }
+
     /// The process or filament presets a user can pick for one machine preset, flattened, by name.
     pub fn compatible(&self, kind: Kind, machine: &str) -> Vec<Flat> {
         let mut names: Vec<&String> =

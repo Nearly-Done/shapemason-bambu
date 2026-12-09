@@ -6,6 +6,7 @@
 //! Copyright (C) Bambu Lab and AGPL-3.0 licensed; see NOTICE.md.
 
 pub mod dictionary;
+pub mod discovery;
 pub mod mapping;
 pub mod plugin;
 pub mod profiles;

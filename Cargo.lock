@@ -336,14 +336,15 @@ dependencies = [
  "serde_json",
  "shapesetter-plugin-conformance",
  "shapesetter-protocol",
+ "socket2",
  "uuid",
  "zip",
 ]
 
 [[package]]
 name = "shapesetter-plugin-conformance"
-version = "0.1.0"
-source = "git+ssh://git@github.com/Nearly-Done/shapesetter-plugin-protocol.git?tag=v0.1.0#05b2f6e662f2bdb6671e30fb8c86fbdaee4c75cf"
+version = "0.2.0"
+source = "git+ssh://git@github.com/Nearly-Done/shapesetter-plugin-protocol.git?tag=v0.2.0#f04c1d4ce88cfc7fd38282d78fc29a27512ac5ef"
 dependencies = [
  "serde_json",
  "shapesetter-protocol",
@@ -351,8 +352,8 @@ dependencies = [
 
 [[package]]
 name = "shapesetter-protocol"
-version = "0.1.0"
-source = "git+ssh://git@github.com/Nearly-Done/shapesetter-plugin-protocol.git?tag=v0.1.0#05b2f6e662f2bdb6671e30fb8c86fbdaee4c75cf"
+version = "0.2.0"
+source = "git+ssh://git@github.com/Nearly-Done/shapesetter-plugin-protocol.git?tag=v0.2.0#f04c1d4ce88cfc7fd38282d78fc29a27512ac5ef"
 dependencies = [
  "schemars",
  "serde",
@@ -370,6 +371,16 @@ name = "slab"
 version = "0.4.12"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "0c790de23124f9ab44544d7ac05d60440adc586479ce501c1d6d7da3cd8c9cf5"
+
+[[package]]
+name = "socket2"
+version = "0.6.5"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "c3d1e2c7f27f8d4cb10542a02c49005dbd6e93095799d6f3be745fae9f8fedd4"
+dependencies = [
+ "libc",
+ "windows-sys",
+]
 
 [[package]]
 name = "syn"

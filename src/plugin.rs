@@ -7,6 +7,7 @@ use shapesetter_protocol::serve::{Answer, Plugin, invalid};
 use shapesetter_protocol::*;
 
 use crate::dictionary::Dictionary;
+use crate::discovery;
 use crate::mapping::{MAPPINGS, find};
 use crate::profiles::{BUNDLED_VERSION, Flat, Kind, Library};
 use crate::project::{self, Presets, Purge, Recipe, RecipeFilament};
@@ -277,6 +278,7 @@ impl Plugin for Bambu {
                 Capability::SettingMap,
                 Capability::Purge,
                 Capability::Export,
+                Capability::Discovery,
             ],
             export_formats: vec![ExportFormat {
                 id: EXPORT_FORMAT.into(),
@@ -390,6 +392,14 @@ impl Plugin for Bambu {
         Ok(PurgeResult { matrix })
     }
 
+    fn discover(&mut self, p: DiscoverParams) -> Answer<DiscoverResult> {
+        // Printers announce every few seconds; four catches each at least once.
+        let timeout = std::time::Duration::from_millis(u64::from(p.timeout_ms.unwrap_or(4000).min(30_000)));
+        let heard = discovery::listen(timeout)
+            .map_err(|e| (ErrorCode::Internal, format!("couldn't listen for printers on the network: {e}")))?;
+        Ok(DiscoverResult { printers: heard.into_iter().map(|a| self.printer(a)).collect() })
+    }
+
     fn export(&mut self, p: ExportParams) -> Answer<ExportResult> {
         if p.format != EXPORT_FORMAT {
             return Err(invalid(format!("this plugin writes {EXPORT_FORMAT}, not {}", p.format)));
@@ -426,6 +436,27 @@ impl Plugin for Bambu {
 }
 
 /// Today's date (UTC) as `YYYY-MM-DD`.
+impl Bambu {
+    /// A heard announcement as the protocol's printer, with the model named as `machines` names it.
+    pub fn printer(&self, a: discovery::Announcement) -> DiscoveredPrinter {
+        let mut notes = vec![];
+        if a.connect.as_deref() == Some("lan") {
+            notes.push("LAN only".to_string());
+        }
+        if a.bind.as_deref() == Some("occupied") {
+            notes.push("Bound to a Bambu account".to_string());
+        }
+        DiscoveredPrinter {
+            id: a.serial,
+            name: a.name,
+            model: self.lib.model_for_id(&a.model_id).map(|m| m.trim_start_matches("Bambu Lab ").to_string()),
+            reported_model: a.model_id,
+            address: a.address,
+            notes,
+        }
+    }
+}
+
 pub fn today() -> String {
     let days =
         std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs() / 86_400).unwrap_or(0)

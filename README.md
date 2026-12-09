@@ -6,7 +6,8 @@
 - lists their process and filament presets, flattened the way Bambu Studio loads them;
 - maps ShapeSetter's settings (layer height, walls, infill, supports, brim, temperatures…) to Bambu Studio's keys, for the whole print, a filament, an object or a height range;
 - works out purge volumes between filaments exactly as Bambu Studio does;
-- writes a Bambu Studio project 3MF that opens with every setting applied, nothing flagged.
+- writes a Bambu Studio project 3MF that opens with every setting applied, nothing flagged;
+- finds Bambu printers on the local network by listening for the announcements they broadcast (it sends nothing to a printer).
 
 It carries Bambu Studio 2.09.02.62's presets and data and ports parts of its code, so it is licensed, like Bambu Studio, under the [GNU AGPL v3](LICENSE). See [NOTICE.md](NOTICE.md) for what comes from Bambu Studio and what was changed, and [FORMAT.md](FORMAT.md) for the project format it writes.
 
