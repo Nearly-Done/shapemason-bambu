@@ -1,10 +1,10 @@
-# ShapeSetter plugin for Bambu Lab printers
+# Shape Setter plugin for Bambu Lab printers
 
-`shapesetter-plugin-bambu` lets [ShapeSetter](https://github.com/Nearly-Done/shapesetter) prepare print jobs for Bambu Lab printers. It speaks the [ShapeSetter plugin protocol](https://github.com/Nearly-Done/shapesetter-plugin-protocol) and:
+`shapesetter-plugin-bambu` lets [Shape Setter](https://github.com/Nearly-Done/shapesetter) prepare print jobs for Bambu Lab printers. It speaks the [Shape Setter plugin protocol](https://github.com/Nearly-Done/shapesetter-plugin-protocol) and:
 
 - lists Bambu Lab printers, build plates and AMS slots from Bambu Studio's own machine presets;
 - lists their process and filament presets, flattened the way Bambu Studio loads them;
-- maps ShapeSetter's settings (layer height, walls, infill, supports, brim, temperatures…) to Bambu Studio's keys, for the whole print, a filament, an object or a height range;
+- maps Shape Setter's settings (layer height, walls, infill, supports, brim, temperatures…) to Bambu Studio's keys, for the whole print, a filament, an object or a height range;
 - works out purge volumes between filaments exactly as Bambu Studio does;
 - writes a Bambu Studio project 3MF that opens with every setting applied, nothing flagged;
 - finds Bambu printers on the local network by listening for the announcements they broadcast (it sends nothing to a printer).
@@ -13,14 +13,14 @@ It carries Bambu Studio 2.09.02.62's presets and data and ports parts of its cod
 
 ## Running it
 
-It is a normal program; ShapeSetter starts it and talks to it over standard input and output, and so can you:
+It is a normal program; Shape Setter starts it and talks to it over standard input and output, and so can you:
 
 ```bash
 cargo build --release
 echo '{"protocol":1,"id":1,"method":"manifest"}' | target/release/shapesetter-plugin-bambu
 ```
 
-ShapeSetter finds it by name (`shapesetter-plugin-bambu`) on `SHAPESETTER_PLUGIN_PATH`, beside the app, or in `~/Library/Application Support/ShapeSetter/Plugins`.
+Shape Setter finds it by name (`shapesetter-plugin-bambu`) on `SHAPESETTER_PLUGIN_PATH`, beside the app, or in `~/Library/Application Support/ShapeSetter/Plugins`.
 
 ## Development
 

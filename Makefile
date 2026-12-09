@@ -1,4 +1,4 @@
-# ShapeSetter plugin for Bambu Lab printers. Needs only Rust (rust-toolchain.toml).
+# Shape Setter plugin for Bambu Lab printers. Needs only Rust (rust-toolchain.toml).
 SHELL := /bin/bash
 CARGO ?= cargo
 

@@ -1,4 +1,4 @@
-//! `shapesetter-plugin-bambu`: answers the ShapeSetter plugin protocol on standard input and
+//! `shapesetter-plugin-bambu`: answers the Shape Setter plugin protocol on standard input and
 //! output. `--version` prints its version and licence.
 
 fn main() -> std::io::Result<()> {
