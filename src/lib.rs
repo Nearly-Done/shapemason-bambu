@@ -15,6 +15,12 @@ pub mod plugin;
 pub mod profiles;
 pub mod project;
 pub mod purge;
+pub mod source;
 pub mod stl;
 pub mod threemf;
 pub mod zipwrite;
+
+/// This build's source link: the public repository at the tag the build was made from, or the
+/// repository itself for an untagged development build (`source::source_url`, set by build.rs).
+/// The manifest, `--version` and the preset index all give it.
+pub const SOURCE: &str = env!("SHAPESETTER_BAMBU_SOURCE");

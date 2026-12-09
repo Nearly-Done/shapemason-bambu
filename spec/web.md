@@ -10,7 +10,7 @@ The plugin also runs in a browser, for Shape Studio's Setter mode: a WebAssembly
 | --- | --- |
 | `shapesetter-plugin-bambu.wasm` | The plugin: the `web/` crate (`shapesetter-plugin-bambu-web`), built with the `web` Cargo profile (release, `opt-level = "z"`) |
 | `worker.js` | The worker script (`web/worker.js`), an ES module that needs no build step |
-| `presets/index.json` | Every pack: `family`, `file`, `machines`, `bytes`, `gzipBytes`, plus `bambuStudio`, `licence` and `source`. For a host that lists or prefetches packs; the plugin doesn't read it |
+| `presets/index.json` | Every pack: `family`, `file`, `machines`, `bytes`, `gzipBytes`, plus `bambuStudio`, `licence` and `source`, the source link for the tag the build was made from ([source.md](source.md)). For a host that lists or prefetches packs; the plugin doesn't read it |
 | `presets/<Bambu Studio version>/<family>.json` | One pack per printer family, such as `presets/02.09.02.62/bambu-lab-p2s.json` |
 
 A pack's path holds the Bambu Studio version, so a URL never changes content and can be cached for good. Updating the presets gives new paths.
@@ -41,7 +41,7 @@ Natively the plugin carries all of Bambu Studio's presets, about 13 MB of JSON. 
 - **When it fails.** A pack that can't be fetched, or that the module refuses, gets an `internal` error on that request ("Couldn't load the Bambu Lab presets for this printer: …"). The worker tries again on the next request.
 - **Without a pack.** If `presets`, `purge` or `export` reaches the module for a family that isn't loaded, it answers `internal` rather than an empty list.
 - **Families.** A family is Bambu's printer model, the machine preset's `printer_model`, such as `Bambu Lab P2S`. There are 16, each with four machine presets, one per nozzle.
-- **What a pack holds.** A pack (`src/packs.rs`, format 1) holds every process and filament preset a machine of the family can pick, plus every parent and `include` template they read. Each preset is the object from Bambu Studio's file, values unchanged and whitespace dropped, so a preset flattens exactly as it does natively.
+- **What a pack holds.** A pack (`src/packs.rs`, format 1) holds every process and filament preset a machine of the family can pick, plus every parent and `include` template they read. Its `source` is the repository without a tag, so the pack's content doesn't change with the plugin's release ([source.md](source.md)). Each preset is the object from Bambu Studio's file, values unchanged and whitespace dropped, so a preset flattens exactly as it does natively.
 - **Release check.** A pack names its Bambu Studio release, and the module refuses a pack from another release.
 - **How packs are built.** `shapesetter-bambu-packs <dir>` builds the packs from the native bundle, the same files the native plugin reads, so both builds see the same presets.
 
