@@ -1,0 +1,444 @@
+//! The plugin's answers to the ShapeSetter protocol.
+
+use std::collections::BTreeMap;
+
+use serde_json::Value;
+use shapesetter_protocol::serve::{Answer, Plugin, invalid};
+use shapesetter_protocol::*;
+
+use crate::dictionary::Dictionary;
+use crate::mapping::{MAPPINGS, find};
+use crate::profiles::{BUNDLED_VERSION, Flat, Kind, Library};
+use crate::project::{self, Presets, Purge, Recipe, RecipeFilament};
+use crate::purge::FlushData;
+use crate::threemf::{self, HeightRange, ModelObject};
+
+pub const EXPORT_FORMAT: &str = "bambu-3mf";
+
+/// Bambu's build plates by their name in project files, with the name Bambu Studio shows.
+const PLATES: &[(&str, &str)] = &[
+    ("Textured PEI Plate", "Textured PEI Plate"),
+    ("High Temp Plate", "Smooth PEI Plate / High Temp Plate"),
+    ("Cool Plate", "Cool Plate"),
+    ("Supertack Plate", "Bambu Cool Plate SuperTack"),
+    ("Engineering Plate", "Engineering Plate"),
+    ("3D Effect Plate", "3D Effect Plate"),
+];
+
+/// Printer models without an enclosure.
+const OPEN_MODELS: &[&str] = &["Bambu Lab A1", "Bambu Lab A1 mini", "Bambu Lab P1P"];
+
+/// How many filaments a project may load: four AMS units of four slots.
+const FILAMENT_SLOTS: u32 = 16;
+
+pub struct Bambu {
+    lib: &'static Library,
+    dict: &'static Dictionary,
+    flush: FlushData,
+}
+
+impl Default for Bambu {
+    fn default() -> Self {
+        Bambu { lib: Library::bundled(), dict: Dictionary::bundled(), flush: FlushData::bundled() }
+    }
+}
+
+/// A preset's name without its printer suffix (`Bambu PLA Basic @BBL P2S` → `Bambu PLA Basic`).
+fn display_name(name: &str) -> String {
+    name.split(" @").next().unwrap_or(name).to_string()
+}
+
+fn num(f: &Flat, key: &str) -> Option<f64> {
+    f.first(key)?.parse().ok()
+}
+
+impl Bambu {
+    fn machine_flat(&self, id: &str) -> Answer<Flat> {
+        if !self.lib.machine_names().iter().any(|n| n == id) {
+            return Err(invalid(format!("no Bambu printer named {id:?}")));
+        }
+        self.lib.resolve(Kind::Machine, id).ok_or_else(|| invalid(format!("no Bambu printer named {id:?}")))
+    }
+
+    fn machine(&self, f: &Flat) -> Option<Machine> {
+        let area: Vec<[f64; 2]> = f
+            .strings("printable_area")
+            .iter()
+            .filter_map(|p| {
+                let (x, y) = p.split_once('x')?;
+                Some([x.parse().ok()?, y.parse().ok()?])
+            })
+            .collect();
+        if area.len() < 3 {
+            return None;
+        }
+        let span = |i: usize| {
+            let (lo, hi) =
+                area.iter().fold((f64::INFINITY, f64::NEG_INFINITY), |(lo, hi), p| (lo.min(p[i]), hi.max(p[i])));
+            hi - lo
+        };
+        let model_name = f.first("printer_model").unwrap_or("").to_string();
+        let model = self.lib.model(&model_name);
+        let model_str = |k: &str| model.and_then(|m| m.get(k)).and_then(Value::as_str).unwrap_or("");
+        let unsupported: Vec<&str> = model_str("not_support_bed_type").split(';').collect();
+        let default_plate = model_str("default_bed_type");
+        let mut plates: Vec<Plate> = PLATES
+            .iter()
+            .filter(|(id, _)| !unsupported.contains(id))
+            .map(|(id, name)| Plate { id: (*id).into(), name: (*name).into() })
+            .collect();
+        if let Some(i) = plates.iter().position(|p| p.id == default_plate) {
+            let p = plates.remove(i);
+            plates.insert(0, p);
+        }
+        let variants = f.strings("extruder_variant_list");
+        Some(Machine {
+            id: f.name.clone(),
+            name: f.name.clone(),
+            vendor: "Bambu Lab".into(),
+            model: model_name.trim_start_matches("Bambu Lab ").to_string(),
+            nozzle_diameter: num(f, "nozzle_diameter").unwrap_or(0.4),
+            nozzle_variants: variants
+                .first()
+                .map(|v| v.split(',').map(|s| s.trim_start_matches("Direct Drive ").to_string()).collect())
+                .unwrap_or_default(),
+            build_volume: [span(0), span(1), num(f, "printable_height").unwrap_or(0.0)],
+            printable_area: area,
+            plates,
+            filament_slots: FILAMENT_SLOTS,
+            enclosed: !OPEN_MODELS.contains(&model_name.as_str()),
+            max_nozzle_temperature: None,
+            layer_height: Range {
+                min: num(f, "min_layer_height").unwrap_or(0.08),
+                max: num(f, "max_layer_height").unwrap_or(0.28),
+            },
+            default_process: f.first("default_print_profile").map(str::to_string),
+            default_materials: f.strings("default_filament_profile"),
+        })
+    }
+
+    /// Catalogue values a preset holds for the settings this plugin maps.
+    fn values(&self, f: &Flat, plate: &str) -> BTreeMap<String, Value> {
+        MAPPINGS
+            .iter()
+            .filter_map(|m| {
+                let key = m.keys_for(plate).first()?;
+                let v = f.first(key)?;
+                Some((m.id.to_string(), m.parse(v)?))
+            })
+            .collect()
+    }
+
+    fn default_plate(&self, f: &Flat) -> String {
+        self.machine(f).and_then(|m| m.plates.first().map(|p| p.id.clone())).unwrap_or_else(|| PLATES[0].0.into())
+    }
+
+    /// The job in Bambu's terms: presets, Bambu keys and objects with their meshes.
+    fn recipe(&self, p: &ExportParams, warnings: &mut Vec<String>) -> Answer<(Recipe, Vec<ModelObject>)> {
+        let job = &p.job;
+        if job.schema != JOB_SCHEMA {
+            return Err(invalid(format!("job schema {} isn't one this plugin reads ({JOB_SCHEMA})", job.schema)));
+        }
+        let mach = self.machine_flat(&job.machine.id)?;
+        let plate = job.machine.plate.clone().unwrap_or_else(|| self.default_plate(&mach));
+        if !PLATES.iter().any(|(id, _)| *id == plate) {
+            return Err(invalid(format!("no Bambu plate named {plate:?}")));
+        }
+        let n = job.machine.slots.len();
+        if n == 0 {
+            return Err(invalid("the job loads no filament"));
+        }
+        let mut r = Recipe {
+            title: job.title.clone(),
+            printer: job.machine.id.clone(),
+            process: job.presets.process.clone(),
+            bed: Some(plate.clone()),
+            plate_name: job.title.clone(),
+            filaments: job
+                .machine
+                .slots
+                .iter()
+                .map(|s| RecipeFilament { preset: s.material.clone(), colour: s.colour.clone() })
+                .collect(),
+            ..Recipe::default()
+        };
+
+        let mut objects = vec![];
+        for o in &job.objects {
+            if o.slot == 0 || o.slot as usize > n {
+                return Err(invalid(format!("{} prints with slot {}, but the job loads {n}", o.name, o.slot)));
+            }
+            let file = p.files.get(&o.mesh).ok_or_else(|| invalid(format!("no file {:?} for {}", o.mesh, o.name)))?;
+            let bytes = file.read().map_err(invalid)?;
+            let mesh = crate::stl::read(&bytes).map_err(|e| invalid(format!("{}: {e}", o.name)))?;
+            objects.push(ModelObject {
+                name: o.name.clone(),
+                mesh,
+                filament: o.slot,
+                position: o.position,
+                rotation_z: o.rotation_z,
+                ..ModelObject::default()
+            });
+        }
+        let object_index = |id: &str| -> Answer<usize> {
+            job.objects.iter().position(|o| o.id == id).ok_or_else(|| invalid(format!("no object {id:?} in the job")))
+        };
+
+        for c in &job.changes {
+            let m =
+                find(&c.setting).ok_or_else(|| invalid(format!("Bambu Studio has no setting for {}", c.setting)))?;
+            let keys = m.keys_for(&plate);
+            if keys.is_empty() {
+                warnings.push(format!("{} can't be set on the {plate}; left as the preset has it", c.setting));
+                continue;
+            }
+            let value = m.format(&c.value).map_err(invalid)?;
+            for key in keys {
+                let d = self.dict.get(key).ok_or_else(|| invalid(format!("unknown Bambu key {key}")))?;
+                let preset = d.preset.as_deref().unwrap_or("process");
+                match &c.scope {
+                    Scope::Global => match preset {
+                        "filament" => {
+                            for slot in 1..=n {
+                                r.filament_changes
+                                    .entry(slot.to_string())
+                                    .or_default()
+                                    .insert(key.to_string(), value.clone());
+                            }
+                        }
+                        "printer" => {
+                            r.printer_changes.insert(key.to_string(), value.clone());
+                        }
+                        _ => {
+                            r.process_changes.insert(key.to_string(), value.clone());
+                        }
+                    },
+                    Scope::Slot { slot } => {
+                        if preset != "filament" {
+                            return Err(invalid(format!(
+                                "{} is not a filament setting, so it can't be set per slot",
+                                c.setting
+                            )));
+                        }
+                        if *slot == 0 || *slot as usize > n {
+                            return Err(invalid(format!("there is no filament slot {slot}")));
+                        }
+                        r.filament_changes.entry(slot.to_string()).or_default().insert(key.to_string(), value.clone());
+                    }
+                    Scope::Object { object } => {
+                        if !d.per_object() {
+                            return Err(invalid(format!("{} can't be set per object in Bambu Studio", c.setting)));
+                        }
+                        objects[object_index(object)?].overrides.insert(key.to_string(), value.clone());
+                    }
+                    Scope::HeightRange { object, min_z, max_z } => {
+                        if !d.per_object() {
+                            return Err(invalid(format!(
+                                "{} can't be set per height range in Bambu Studio",
+                                c.setting
+                            )));
+                        }
+                        if !(min_z < max_z && *min_z >= 0.0) {
+                            return Err(invalid(format!("bad height range {min_z}–{max_z}")));
+                        }
+                        let o = &mut objects[object_index(object)?];
+                        let range = match o.height_ranges.iter().position(|h| h.min_z == *min_z && h.max_z == *max_z) {
+                            Some(i) => &mut o.height_ranges[i],
+                            None => {
+                                o.height_ranges.push(HeightRange {
+                                    min_z: *min_z,
+                                    max_z: *max_z,
+                                    options: BTreeMap::new(),
+                                });
+                                o.height_ranges.last_mut().expect("just pushed")
+                            }
+                        };
+                        range.options.insert(key.to_string(), value.clone());
+                    }
+                }
+            }
+        }
+        Ok((r, objects))
+    }
+}
+
+impl Plugin for Bambu {
+    fn manifest(&self) -> Manifest {
+        Manifest {
+            id: "bambu".into(),
+            name: "Bambu Lab".into(),
+            version: env!("CARGO_PKG_VERSION").into(),
+            licence: "AGPL-3.0-only".into(),
+            source: env!("CARGO_PKG_REPOSITORY").into(),
+            protocols: vec![PROTOCOL_VERSION],
+            capabilities: vec![
+                Capability::Machines,
+                Capability::Presets,
+                Capability::SettingMap,
+                Capability::Purge,
+                Capability::Export,
+            ],
+            export_formats: vec![ExportFormat {
+                id: EXPORT_FORMAT.into(),
+                name: "Bambu Studio project".into(),
+                extension: "3mf".into(),
+            }],
+        }
+    }
+
+    fn machines(&mut self) -> Answer<MachinesResult> {
+        let machines = self
+            .lib
+            .machine_names()
+            .iter()
+            .filter_map(|n| self.lib.resolve(Kind::Machine, n))
+            .filter_map(|f| self.machine(&f))
+            .collect();
+        Ok(MachinesResult { machines })
+    }
+
+    fn presets(&mut self, p: MachineParams) -> Answer<PresetsResult> {
+        let mach = self.machine_flat(&p.machine)?;
+        let plate = self.default_plate(&mach);
+        let process = self
+            .lib
+            .compatible(Kind::Process, &p.machine)
+            .iter()
+            .map(|f| ProcessPreset { id: f.name.clone(), name: display_name(&f.name), values: self.values(f, &plate) })
+            .collect();
+        let materials = self
+            .lib
+            .compatible(Kind::Filament, &p.machine)
+            .iter()
+            .map(|f| MaterialPreset {
+                id: f.name.clone(),
+                name: display_name(&f.name),
+                material: f.first("filament_type").unwrap_or("").to_string(),
+                vendor: f.first("filament_vendor").unwrap_or("").to_string(),
+                filament_id: f.values.get("filament_id").and_then(crate::profiles::first_str).map(str::to_string),
+                support: f.first("filament_is_support") == Some("1"),
+                nozzle_temperature: match (
+                    num(f, "nozzle_temperature_range_low"),
+                    num(f, "nozzle_temperature_range_high"),
+                ) {
+                    (Some(lo), Some(hi)) => Some([lo, hi]),
+                    _ => None,
+                },
+                values: self.values(f, &plate),
+            })
+            .collect();
+        Ok(PresetsResult { process, materials })
+    }
+
+    fn setting_map(&mut self, p: MachineParams) -> Answer<SettingMapResult> {
+        self.machine_flat(&p.machine)?;
+        let settings = MAPPINGS
+            .iter()
+            .map(|m| {
+                let keys: Vec<String> = if m.plate_keys.is_empty() {
+                    m.keys.iter().map(|k| k.to_string()).collect()
+                } else {
+                    m.plate_keys.iter().flat_map(|(_, k)| k.iter().map(|k| k.to_string())).collect()
+                };
+                let d = keys.first().and_then(|k| self.dict.get(k));
+                let mut scopes = vec!["global".to_string()];
+                if d.and_then(|d| d.preset.as_deref()) == Some("filament") {
+                    scopes.push("slot".into());
+                }
+                if d.is_some_and(|d| d.per_object()) {
+                    scopes.extend(["object".into(), "heightRange".into()]);
+                }
+                SettingMapping {
+                    id: m.id.into(),
+                    keys,
+                    scopes,
+                    options: None,
+                    note: (!m.plate_keys.is_empty()).then(|| "the key depends on the build plate".into()),
+                }
+            })
+            .collect();
+        Ok(SettingMapResult { settings })
+    }
+
+    fn purge(&mut self, p: PurgeParams) -> Answer<PurgeResult> {
+        let r = Recipe {
+            printer: p.machine.clone(),
+            process: String::new(),
+            filaments: p
+                .slots
+                .iter()
+                .map(|s| RecipeFilament { preset: s.material.clone(), colour: s.colour.clone() })
+                .collect(),
+            ..Recipe::default()
+        };
+        self.machine_flat(&p.machine)?;
+        let machine = self.lib.resolve(Kind::Machine, &p.machine).expect("checked");
+        let filaments = r
+            .filaments
+            .iter()
+            .map(|f| {
+                self.lib
+                    .resolve(Kind::Filament, &f.preset)
+                    .ok_or_else(|| invalid(format!("no filament preset {:?}", f.preset)))
+            })
+            .collect::<Answer<Vec<_>>>()?;
+        let presets = Presets { machine: machine.clone(), process: machine, filaments };
+        let flat = project::auto_purge(&self.flush, &presets, &r);
+        let n = p.slots.len();
+        let matrix =
+            (0..n).map(|i| flat[i * n..(i + 1) * n].iter().map(|v| v.parse().unwrap_or(0.0)).collect()).collect();
+        Ok(PurgeResult { matrix })
+    }
+
+    fn export(&mut self, p: ExportParams) -> Answer<ExportResult> {
+        if p.format != EXPORT_FORMAT {
+            return Err(invalid(format!("this plugin writes {EXPORT_FORMAT}, not {}", p.format)));
+        }
+        let mut warnings = vec![];
+        let (recipe, objects) = self.recipe(&p, &mut warnings)?;
+        let presets = Presets::load(self.lib, &recipe).map_err(|e| invalid(e.to_string()))?;
+        let version = p.slicer_version.clone().unwrap_or_else(|| BUNDLED_VERSION.to_string());
+        if version != BUNDLED_VERSION {
+            warnings.push(format!(
+                "presets are from Bambu Studio {BUNDLED_VERSION}; the file is written for {version}, which may reset settings it changed"
+            ));
+        }
+        let settings = project::build_settings(&presets, self.dict, &recipe, Purge::Auto(&self.flush), &version)
+            .map_err(|e| invalid(e.to_string()))?;
+        let bytes = threemf::write(&threemf::ProjectFile {
+            title: &recipe.title,
+            plate_name: &recipe.plate_name,
+            version: &version,
+            settings: &settings,
+            objects: &objects,
+            date: &today(),
+        })
+        .map_err(|e| (ErrorCode::Internal, e.to_string()))?;
+        let file = match &p.output {
+            Some(path) => {
+                std::fs::write(path, &bytes).map_err(|e| (ErrorCode::Internal, format!("{path}: {e}")))?;
+                FileRef::path(path.clone())
+            }
+            None => FileRef::inline(&bytes),
+        };
+        Ok(ExportResult { file, warnings })
+    }
+}
+
+/// Today's date (UTC) as `YYYY-MM-DD`.
+pub fn today() -> String {
+    let days =
+        std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs() / 86_400).unwrap_or(0)
+            as i64;
+    // Howard Hinnant's civil_from_days.
+    let z = days + 719_468;
+    let era = z.div_euclid(146_097);
+    let doe = z - era * 146_097;
+    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let d = doy - (153 * mp + 2) / 5 + 1;
+    let m = if mp < 10 { mp + 3 } else { mp - 9 };
+    let y = yoe + era * 400 + i64::from(m <= 2);
+    format!("{y:04}-{m:02}-{d:02}")
+}

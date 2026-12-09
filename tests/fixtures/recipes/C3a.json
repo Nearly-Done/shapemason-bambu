@@ -1,0 +1,44 @@
+{
+ "title": "Purge test + one change",
+ "printer": "Bambu Lab P2S 0.4 nozzle",
+ "process": "0.20mm Standard @BBL P2S",
+ "bed": "Textured PEI Plate",
+ "plate_name": "C3a",
+ "filaments": [
+  {
+   "preset": "Bambu PLA Basic @BBL P2S",
+   "colour": "#000000"
+  },
+  {
+   "preset": "Bambu PLA Basic @BBL P2S",
+   "colour": "#F4EE2A"
+  },
+  {
+   "preset": "Bambu PLA Matte @BBL P2S",
+   "colour": "#68724D"
+  },
+  {
+   "preset": "Bambu PETG Basic @BBL P2S 0.4 nozzle",
+   "colour": "#2850E0"
+  },
+  {
+   "preset": "Bambu Support For PLA @BBL P2S",
+   "colour": "#FFFFFF"
+  }
+ ],
+ "objects": [
+  {
+   "name": "Block",
+   "shape": "box",
+   "size": [
+    20,
+    20,
+    10
+   ],
+   "filament": 1
+  }
+ ],
+ "process_changes": {
+  "wall_loops": "3"
+ }
+}

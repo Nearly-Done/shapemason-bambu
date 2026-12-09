@@ -1,0 +1,30 @@
+{
+ "title": "Nearly Done scratch test (settings only)",
+ "printer": "Bambu Lab P2S 0.4 nozzle",
+ "process": "0.20mm Standard @BBL P2S",
+ "bed": "Textured PEI Plate",
+ "plate_name": "Settings only",
+ "filaments": [
+  {
+   "preset": "Bambu PLA Matte @BBL P2S",
+   "colour": "#3B3B3B"
+  },
+  {
+   "preset": "Bambu PLA Basic @BBL P2S",
+   "colour": "#FF6A13"
+  }
+ ],
+ "process_changes": {
+  "wall_loops": "4",
+  "sparse_infill_density": "25%",
+  "skin_infill_density": "25%",
+  "skeleton_infill_density": "25%",
+  "ironing_type": "top"
+ },
+ "filament_changes": {
+  "2": {
+   "nozzle_temperature": "230"
+  }
+ },
+ "objects": []
+}

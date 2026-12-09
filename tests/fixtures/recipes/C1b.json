@@ -1,0 +1,51 @@
+{
+ "title": "Nearly Done scratch test (auto purge)",
+ "printer": "Bambu Lab P2S 0.4 nozzle",
+ "process": "0.20mm Standard @BBL P2S",
+ "bed": "Textured PEI Plate",
+ "plate_name": "From scratch",
+ "filaments": [
+  {
+   "preset": "Bambu PLA Matte @BBL P2S",
+   "colour": "#3B3B3B"
+  },
+  {
+   "preset": "Bambu PLA Basic @BBL P2S",
+   "colour": "#FF6A13"
+  }
+ ],
+ "process_changes": {
+  "wall_loops": "4",
+  "sparse_infill_density": "25%",
+  "skin_infill_density": "25%",
+  "skeleton_infill_density": "25%",
+  "ironing_type": "top"
+ },
+ "filament_changes": {
+  "2": {
+   "nozzle_temperature": "230"
+  }
+ },
+ "objects": [
+  {
+   "name": "Bracket block",
+   "shape": "box",
+   "size": [
+    30,
+    20,
+    15
+   ],
+   "filament": 1,
+   "overrides": {
+    "wall_loops": "6"
+   }
+  },
+  {
+   "name": "Round cap",
+   "shape": "cylinder",
+   "d": 30,
+   "h": 10,
+   "filament": 2
+  }
+ ]
+}

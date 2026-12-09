@@ -1,0 +1,21 @@
+# Notice
+
+ShapeSetter plugin for Bambu Lab printers. Copyright (C) 2026 Nearly Done.
+
+This program is free software: you can redistribute it and/or modify it under the terms of the GNU Affero General Public License as published by the Free Software Foundation, version 3. It is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See [LICENSE](LICENSE).
+
+## Bambu Studio
+
+This work includes and is based on parts of [Bambu Studio](https://github.com/bambulab/BambuStudio) 2.09.02.62, Copyright (C) Bambu Lab, licensed under the GNU AGPL v3. Bambu Studio is itself based on PrusaSlicer (Copyright (C) Prusa Research) and Slic3r (Copyright (C) Alessandro Ranellucci and contributors).
+
+| Here | From Bambu Studio | Changes |
+| --- | --- | --- |
+| `data/profiles/BBL/`, `data/profiles/BBL.json` | `resources/profiles/BBL/`, `resources/profiles/BBL.json` | None |
+| `data/flush/` | `resources/flush/` | None |
+| `data/settings-dictionary.json` | Setting definitions in `src/libslic3r/PrintConfig.cpp`, config classes in `PrintConfig.hpp`, UI placement in `src/slic3r/GUI/Tab.cpp` | Extracted into JSON by `tools/build_dictionary.py` (labels, tooltips, types, units, ranges, options, defaults, per-object scope) |
+| `src/purge.rs`, `tools/purge_volumes.py` | `src/libslic3r/FlushVolCalc.cpp`, `FlushVolPredictor.cpp`, `src/slic3r/GUI/WipeTowerDialog.cpp` (`CalcFlushingVolumes`), `Plater.cpp` (`get_min_flush_volumes`), `src/slic3r/Utils/ColorSpaceConvert.cpp` | Ported from C++ to Python, then to Rust; same results |
+| `src/profiles.rs`, `tools/flatten_presets.py` | Preset inheritance and `include` handling in `src/libslic3r/PresetBundle.cpp` and `Preset.cpp` | Reimplemented: flattens presets as Bambu Studio loads them |
+| `src/project.rs`, `src/threemf.rs`, `tools/make_scratch_3mf.py` | Project settings and 3MF layout in `src/libslic3r/PresetBundle.cpp` (`full_config`), `src/libslic3r/Format/bbs_3mf.cpp` | Reimplemented: writes a project from presets and changes without Bambu Studio |
+| `src/dictionary.rs` | Default values from `src/libslic3r/PrintConfig.cpp` | Read from `data/settings-dictionary.json` |
+
+"Bambu Lab", "Bambu Studio" and the printer names are trademarks of Bambu Lab, used only to say what this plugin works with. This plugin is not made, endorsed or supported by Bambu Lab.
