@@ -53,6 +53,10 @@ pub struct Recipe {
     pub printer_changes: BTreeMap<String, String>,
     /// How many plates the project has; 0 or absent is one.
     pub plates: usize,
+    /// The nozzle's flow variant (`High Flow`), written as `nozzle_volume_type`; absent is
+    /// `Standard`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub nozzle_volume_type: Option<String>,
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
@@ -185,7 +189,7 @@ pub fn build_settings(
     // One wipe tower position per plate, each where the first plate's is.
     s.insert("wipe_tower_x".into(), rep("165", r.plates.max(1)));
     s.insert("wipe_tower_y".into(), rep("220", r.plates.max(1)));
-    s.insert("nozzle_volume_type".into(), rep("Standard", 1));
+    s.insert("nozzle_volume_type".into(), rep(r.nozzle_volume_type.as_deref().unwrap_or("Standard"), 1));
 
     // The changes, listed so Bambu keeps them.
     let mut diff: Vec<Vec<String>> = vec![vec![]; n + 2];

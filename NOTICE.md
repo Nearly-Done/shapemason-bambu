@@ -21,6 +21,7 @@ This work includes and is based on parts of [Bambu Studio](https://github.com/ba
 | `src/purge.rs`, `tools/purge_volumes.py` | `src/libslic3r/FlushVolCalc.cpp`, `FlushVolPredictor.cpp`, `src/slic3r/GUI/WipeTowerDialog.cpp` (`CalcFlushingVolumes`), `Plater.cpp` (`get_min_flush_volumes`), `src/slic3r/Utils/ColorSpaceConvert.cpp` | Ported from C++ to Python, then to Rust; same results |
 | `src/profiles.rs`, `tools/flatten_presets.py` | Preset inheritance and `include` handling in `src/libslic3r/PresetBundle.cpp` and `Preset.cpp` | Reimplemented: flattens presets as Bambu Studio loads them |
 | `src/project.rs`, `src/threemf.rs`, `tools/make_scratch_3mf.py` | Project settings and 3MF layout in `src/libslic3r/PresetBundle.cpp` (`full_config`), `src/libslic3r/Format/bbs_3mf.cpp` | Reimplemented: writes a project from presets and changes without Bambu Studio |
+| `src/printer.rs` | Nozzle codes in `src/slic3r/GUI/DeviceCore/DevNozzleSystem.cpp`; the order of plate types in `src/libslic3r/PrintConfig.hpp` | Reimplemented: decodes a printer's nozzle and plate codes. See spec/printer.md |
 | `src/dictionary.rs` | Default values from `src/libslic3r/PrintConfig.cpp` | Read from `data/settings-dictionary.json` |
 
 "Bambu Lab", "Bambu Studio" and the printer names are trademarks of Bambu Lab, used only to say what this plugin works with. This plugin is not made, endorsed or supported by Bambu Lab.

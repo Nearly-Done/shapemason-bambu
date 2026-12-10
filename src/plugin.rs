@@ -12,6 +12,8 @@ use crate::dictionary::Dictionary;
 #[cfg(not(target_arch = "wasm32"))]
 use crate::discovery;
 use crate::mapping::{MAPPINGS, find};
+#[cfg(not(target_arch = "wasm32"))]
+use crate::mqtt;
 use crate::packs::{self, Pack};
 use crate::profiles::{BUNDLED_VERSION, Flat, Kind, Library};
 use crate::project::{self, Presets, Purge, Recipe, RecipeFilament};
@@ -182,6 +184,7 @@ impl Bambu {
                 .first()
                 .map(|v| v.split(',').map(|s| s.trim_start_matches("Direct Drive ").to_string()).collect())
                 .unwrap_or_default(),
+            nozzle_materials: crate::printer::NOZZLE_MATERIALS.iter().map(|m| m.to_string()).collect(),
             build_volume: [span(0), span(1), num(f, "printable_height").unwrap_or(0.0)],
             printable_area: area,
             plates,
@@ -224,6 +227,12 @@ impl Bambu {
         if !PLATES.iter().any(|(id, _)| *id == plate) {
             return Err(invalid(format!("no Bambu plate named {plate:?}")));
         }
+        if let Some(v) = &job.machine.nozzle_variant {
+            let variants = self.machine(&mach).map(|m| m.nozzle_variants).unwrap_or_default();
+            if !variants.contains(v) {
+                return Err(invalid(format!("the {} takes no {v:?} nozzle", job.machine.id)));
+            }
+        }
         let n = job.machine.slots.len();
         if n == 0 {
             return Err(invalid("the job loads no filament"));
@@ -240,6 +249,7 @@ impl Bambu {
                 .iter()
                 .map(|s| RecipeFilament { preset: s.material.clone(), colour: s.colour.clone() })
                 .collect(),
+            nozzle_volume_type: job.machine.nozzle_variant.clone(),
             ..Recipe::default()
         };
 
@@ -385,6 +395,10 @@ impl Plugin for Bambu {
             preset_packs: self.loaded.is_some().then_some(PresetPacks { fetches: true }),
             // `export` writes each object to the plate its `plate` names (FORMAT.md, "Plates").
             multi_plate: true,
+            // Natively the plugin reads a printer over its local network with the access code
+            // (spec/printer.md); a browser can't open the connection.
+            printer_state: self.loaded.is_none().then(|| PrinterStateSupport { access: vec![access_code()] }),
+            artwork: false,
         }
     }
 
@@ -429,10 +443,19 @@ impl Plugin for Bambu {
         Ok(MachinesResult { machines })
     }
 
-    fn presets(&mut self, p: MachineParams) -> Answer<PresetsResult> {
+    fn presets(&mut self, p: PresetsParams) -> Answer<PresetsResult> {
         let mach = self.machine_flat(&p.machine)?;
         self.need_presets(&p.machine)?;
-        let plate = self.default_plate(&mach);
+        let plate = match p.plate {
+            Some(plate) => {
+                let plates = self.machine(&mach).map(|m| m.plates).unwrap_or_default();
+                if !plates.iter().any(|x| x.id == plate) {
+                    return Err(invalid(format!("the {} takes no {plate:?}", p.machine)));
+                }
+                plate
+            }
+            None => self.default_plate(&mach),
+        };
         let process = self
             .lib
             .compatible(Kind::Process, &p.machine)
@@ -536,6 +559,27 @@ impl Plugin for Bambu {
         Ok(DiscoverResult { printers: heard.into_iter().map(|a| self.printer(a)).collect() })
     }
 
+    #[cfg(not(target_arch = "wasm32"))]
+    fn printer_state(&mut self, p: PrinterStateParams) -> Answer<PrinterStateResult> {
+        if self.loaded.is_some() {
+            return Err((ErrorCode::UnsupportedMethod, "a plugin in a browser can't connect to a printer".into()));
+        }
+        let code = p.access.get(ACCESS_CODE).map(|s| s.expose().trim()).unwrap_or("");
+        if code.is_empty() {
+            return Ok(PrinterStateResult {
+                status: ReadStatus::AccessRequired,
+                message: Some("Enter the printer's access code.".into()),
+                state: None,
+            });
+        }
+        let timeout = std::time::Duration::from_millis(u64::from(p.timeout_ms.unwrap_or(8000).clamp(100, 30_000)));
+        let report = match mqtt::read(&p.printer.address, &p.printer.id, code, timeout) {
+            Ok(report) => report,
+            Err(e) => return Ok(e.into_result()),
+        };
+        Ok(PrinterStateResult { status: ReadStatus::Ok, message: None, state: Some(self.reading(&report, &p.printer)) })
+    }
+
     fn export(&mut self, p: ExportParams) -> Answer<ExportResult> {
         if p.format != EXPORT_FORMAT {
             return Err(invalid(format!("this plugin writes {EXPORT_FORMAT}, not {}", p.format)));
@@ -584,6 +628,58 @@ impl Plugin for Bambu {
     }
 }
 
+/// The access code's field id.
+const ACCESS_CODE: &str = "accessCode";
+
+/// What a host asks for before reading a Bambu printer.
+fn access_code() -> AccessField {
+    AccessField {
+        id: ACCESS_CODE.into(),
+        label: "Access code".into(),
+        hint: Some("Shown on the printer's screen in its network or LAN settings.".into()),
+        secret: true,
+    }
+}
+
+impl Bambu {
+    /// A status report as the protocol's reading: the machine matching the printer's model and
+    /// nozzle, and each tray matched to that machine's material presets.
+    pub fn reading(&self, report: &Value, target: &PrinterTarget) -> PrinterState {
+        let nozzles = crate::printer::nozzles(report);
+        let diameter = nozzles.first().and_then(|n| n.diameter);
+        let machine = target.model.as_deref().zip(diameter).and_then(|(model, d)| {
+            self.lib
+                .machine_names()
+                .iter()
+                .filter_map(|n| self.lib.resolve(Kind::Machine, n))
+                .filter_map(|f| self.machine(&f))
+                .find(|m| m.model == model && (m.nozzle_diameter - d).abs() < 1e-6)
+                .map(|m| m.id)
+        });
+        let candidates: Vec<crate::printer::Candidate> = machine
+            .as_deref()
+            .filter(|m| self.need_presets(m).is_ok())
+            .map(|m| {
+                self.lib
+                    .compatible(Kind::Filament, m)
+                    .iter()
+                    .map(|f| crate::printer::Candidate {
+                        id: f.name.clone(),
+                        filament_id: f
+                            .values
+                            .get("filament_id")
+                            .and_then(crate::profiles::first_str)
+                            .map(str::to_string),
+                        material: f.first("filament_type").unwrap_or("").to_string(),
+                        vendor: f.first("filament_vendor").unwrap_or("").to_string(),
+                    })
+                    .collect()
+            })
+            .unwrap_or_default();
+        crate::printer::translate(report, machine, &candidates)
+    }
+}
+
 #[cfg(not(target_arch = "wasm32"))]
 impl Bambu {
     /// A heard announcement as the protocol's printer, with the model named as `machines` names it.
@@ -592,7 +688,8 @@ impl Bambu {
         if a.connect.as_deref() == Some("lan") {
             notes.push("LAN only".to_string());
         }
-        if a.bind.as_deref() == Some("occupied") {
+        let account = a.bind.as_deref() == Some("occupied");
+        if account {
             notes.push("Bound to a Bambu account".to_string());
         }
         DiscoveredPrinter {
@@ -602,6 +699,8 @@ impl Bambu {
             reported_model: a.model_id,
             address: a.address,
             notes,
+            account,
+            access: None,
         }
     }
 }

@@ -18,23 +18,26 @@ name = "shapesetter-plugin-bambu"
 path = "src/main.rs"
 
 [dependencies]
-shapesetter-protocol = { git = "ssh://git@github.com/Nearly-Done/shapesetter-plugin-protocol.git", tag = "v0.4.0" }
+shapesetter-protocol = { git = "ssh://git@github.com/Nearly-Done/shapesetter-plugin-protocol.git", tag = "v0.5.0" }
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["preserve_order"] }
 include_dir = "0.7"
 uuid = "1"
 flate2 = "1"
 
-# Native only: random part ids from the OS, listening for printers, and the zip crate (which on
+# Native only: random part ids from the OS, listening for and reading printers, and the zip crate (which on
 # wasm32 always pulls in wasm-bindgen through getrandom). The web build gets its randomness from
 # the worker (src/platform.rs), has no discovery, and writes zips itself (src/zipwrite.rs).
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 zip = { version = "9", default-features = false, features = ["deflate"] }
 uuid = { version = "1", features = ["v4"] }
 socket2 = { version = "0.6", features = ["all"] }
+# Reading a printer over its local MQTT service (src/mqtt.rs): TLS, and the certificate's names.
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+x509-parser = "0.18"
 
 [dev-dependencies]
-shapesetter-plugin-conformance = { git = "ssh://git@github.com/Nearly-Done/shapesetter-plugin-protocol.git", tag = "v0.4.0" }
+shapesetter-plugin-conformance = { git = "ssh://git@github.com/Nearly-Done/shapesetter-plugin-protocol.git", tag = "v0.5.0" }
 
 [lints.clippy]
 all = { level = "warn", priority = -1 }

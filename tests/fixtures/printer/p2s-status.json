@@ -1,0 +1,224 @@
+{
+ "print": {
+  "command": "push_status",
+  "nozzle_diameter": "0.4",
+  "nozzle_type": "HS01",
+  "device": {
+   "nozzle": {
+    "exist": 1,
+    "info": [
+     {
+      "color_m": "00000000",
+      "diameter": 0.4,
+      "fila_id": "",
+      "id": 0,
+      "p_t": 0,
+      "sn": "N/A",
+      "stat": 0,
+      "tm": 0,
+      "type": "HS01",
+      "wear": 0.0
+     }
+    ],
+    "src_id": 0,
+    "state": 0,
+    "tar_id": 0
+   },
+   "plate": {
+    "base": 4,
+    "cali2d_id": "",
+    "cur_id": "P0101",
+    "mat": 1,
+    "tar_id": ""
+   },
+   "extruder": {
+    "state": 1
+   }
+  },
+  "ams": {
+   "ams": [
+    {
+     "dry_setting": {
+      "dry_duration": -1,
+      "dry_filament": "",
+      "dry_temperature": -1
+     },
+     "dry_sf_reason": [],
+     "dry_time": 0,
+     "humidity": "4",
+     "humidity_raw": "27",
+     "id": "0",
+     "info": "10001003",
+     "temp": "23.4",
+     "tray": [
+      {
+       "bed_temp": "0",
+       "bed_temp_type": "0",
+       "cali_idx": -1,
+       "cols": [
+        "482960FF"
+       ],
+       "ctype": 2,
+       "drying_temp": "55",
+       "drying_time": "8",
+       "id": "0",
+       "nozzle_temp_max": "230",
+       "nozzle_temp_min": "190",
+       "remain": -1,
+       "state": 11,
+       "tag_uid": "1111111111111111",
+       "total_len": 330000,
+       "tray_color": "482960FF",
+       "tray_diameter": "1.75",
+       "tray_id_name": "A00-P2",
+       "tray_info_idx": "GFA00",
+       "tray_sub_brands": "PLA Basic",
+       "tray_type": "PLA",
+       "tray_uuid": "22222222222222222222222222222222",
+       "tray_weight": "1000",
+       "xcam_info": "000000000000000000000000"
+      },
+      {
+       "bed_temp": "0",
+       "bed_temp_type": "0",
+       "cali_idx": -1,
+       "cols": [
+        "0ACC38FF"
+       ],
+       "ctype": 2,
+       "drying_temp": "0",
+       "drying_time": "0",
+       "id": "1",
+       "nozzle_temp_max": "240",
+       "nozzle_temp_min": "190",
+       "remain": 100,
+       "state": 11,
+       "tag_uid": "0000000000000000",
+       "total_len": 330000,
+       "tray_color": "0ACC38FF",
+       "tray_diameter": "1.75",
+       "tray_id_name": "",
+       "tray_info_idx": "GFL99",
+       "tray_sub_brands": "",
+       "tray_type": "PLA",
+       "tray_uuid": "00000000000000000000000000000000",
+       "tray_weight": "0",
+       "xcam_info": "000000000000000000000000"
+      },
+      {
+       "id": "2",
+       "state": 0
+      },
+      {
+       "bed_temp": "0",
+       "bed_temp_type": "0",
+       "cali_idx": -1,
+       "cols": [
+        "F98C36FF"
+       ],
+       "ctype": 2,
+       "drying_temp": "0",
+       "drying_time": "0",
+       "id": "3",
+       "nozzle_temp_max": "240",
+       "nozzle_temp_min": "190",
+       "remain": -1,
+       "state": 11,
+       "tag_uid": "0000000000000000",
+       "total_len": 330000,
+       "tray_color": "F98C36FF",
+       "tray_diameter": "1.75",
+       "tray_id_name": "",
+       "tray_info_idx": "GFL99",
+       "tray_sub_brands": "",
+       "tray_type": "PLA",
+       "tray_uuid": "00000000000000000000000000000000",
+       "tray_weight": "0",
+       "xcam_info": "000000000000000000000000"
+      }
+     ]
+    }
+   ],
+   "ams_exist_bits": "1",
+   "ams_exist_bits_raw": "1",
+   "cali_id": 255,
+   "cali_stat": 0,
+   "cfs": [],
+   "insert_flag": true,
+   "power_on_flag": false,
+   "tray_exist_bits": "b",
+   "tray_hall_out_bits": "0",
+   "tray_is_bbl_bits": "b",
+   "tray_now": "255",
+   "tray_pre": "255",
+   "tray_read_done_bits": "b",
+   "tray_reading_bits": "0",
+   "tray_tar": "255",
+   "unbind_ams_stat": 0,
+   "version": 9601
+  },
+  "vir_slot": [
+   {
+    "bed_temp": "0",
+    "bed_temp_type": "0",
+    "cali_idx": -1,
+    "cols": [
+     "00000000"
+    ],
+    "ctype": 2,
+    "drying_temp": "0",
+    "drying_time": "0",
+    "id": "255",
+    "nozzle_temp_max": "0",
+    "nozzle_temp_min": "0",
+    "remain": 0,
+    "tag_uid": "0000000000000000",
+    "total_len": 330000,
+    "tray_color": "00000000",
+    "tray_diameter": "1.75",
+    "tray_id_name": "",
+    "tray_info_idx": "",
+    "tray_sub_brands": "",
+    "tray_type": "",
+    "tray_uuid": "00000000000000000000000000000000",
+    "tray_weight": "0",
+    "xcam_info": "000000000000000000000000"
+   }
+  ]
+ },
+ "info": {
+  "command": "get_version",
+  "module": [
+   {
+    "flag": 3,
+    "hw_ver": "N/A",
+    "loader_ver": "00.00.00.00",
+    "name": "ota",
+    "product_name": "Bambu Lab P2S",
+    "sn": "SERIAL",
+    "sw_ver": "01.03.00.00",
+    "visible": true
+   },
+   {
+    "flag": 0,
+    "hw_ver": "N3F05",
+    "loader_ver": "00.00.00.00",
+    "name": "n3f/0",
+    "product_name": "AMS 2 Pro (1)",
+    "sn": "SERIAL",
+    "sw_ver": "05.00.22.22",
+    "visible": true
+   },
+   {
+    "flag": 0,
+    "hw_ver": "AHB-N703",
+    "loader_ver": "00.00.05.29",
+    "name": "ahb",
+    "product_name": "Filament Buffer - for P2",
+    "sn": "SERIAL",
+    "sw_ver": "01.01.16.19",
+    "visible": true
+   }
+  ]
+ }
+}

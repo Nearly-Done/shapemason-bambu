@@ -1,6 +1,6 @@
 # The web build
 
-The plugin also runs in a browser, for Shape Studio's Setter mode: a WebAssembly module in its own Web Worker, speaking the plugin protocol over messages ([PROTOCOL.md](https://github.com/Nearly-Done/shapesetter-plugin-protocol/blob/main/PROTOCOL.md), "Over messages (browser workers)"). It is the same program as the native plugin, built for `wasm32-unknown-unknown`. It answers every request the native plugin answers, byte for byte, except discovery. Its presets come in one pack per printer family, fetched when a printer of that family is first used. Shape Studio builds it from a pinned tag of this repo as a separate artifact and never links it (shape-studio#5, SB-2).
+The plugin also runs in a browser, for Shape Studio's Setter mode: a WebAssembly module in its own Web Worker, speaking the plugin protocol over messages ([PROTOCOL.md](https://github.com/Nearly-Done/shapesetter-plugin-protocol/blob/main/PROTOCOL.md), "Over messages (browser workers)"). It is the same program as the native plugin, built for `wasm32-unknown-unknown`. It answers every request the native plugin answers, byte for byte, except discovery and reading a printer. Its presets come in one pack per printer family, fetched when a printer of that family is first used. Shape Studio builds it from a pinned tag of this repo as a separate artifact and never links it (shape-studio#5, SB-2).
 
 ## What `make web` writes
 
@@ -27,7 +27,7 @@ const worker = new Worker(
 - `wasm` is the module's URL and `presets` is the folder that holds `index.json`. Both resolve against the worker's URL, and both may be left out when the files sit beside `worker.js` as `make web` lays them out.
 - Then the protocol over messages. Post one request as a JSON string and get one response string back. Requests are answered in order, and the first is `manifest`. The worker loads the module on that first message and sends nothing before it.
 - A message that isn't a string is answered `invalidRequest`.
-- The manifest leaves out `discovery`, because a browser can't listen for printers, and `discover` is refused with `unsupportedMethod`. It adds `presetPacks: {"fetches": true}` (below), and declares Bambu Studio under `slicers` as the native build does ([slicer.md](slicer.md)).
+- The manifest leaves out `discovery`, because a browser can't listen for printers, and `discover` is refused with `unsupportedMethod`. It leaves out `printerState` too, since a browser can't connect to a printer. It adds `presetPacks: {"fetches": true}` (below), and declares Bambu Studio under `slicers` as the native build does ([slicer.md](slicer.md)).
 - Files travel inline as `{"base64":…}`. An `export` with no `output` returns the project inline; with an `output` path it fails, because a worker has no file system.
 - A trap in the module is answered with `internal`, and the worker starts a fresh module on the next request.
 - Shape Setter's bridge calls a plugin synchronously (`PluginSession::connect_fn`, one line in and its reply out). The engine worker therefore waits for the plugin worker's reply, for example with `Atomics.wait` on a `SharedArrayBuffer`, which Shape Studio's cross-origin isolation allows. While the worker fetches a pack, that wait lasts as long as the fetch.
@@ -96,6 +96,7 @@ It imports two functions from the module `host` (`src/platform.rs`), because `st
 | --- | --- | --- |
 | Presets | All built in | Machine presets built in; process and filament presets by pack |
 | Discovery | Yes | No (not in the manifest) |
+| Reading a printer (`printerState`) | Yes ([printer.md](printer.md)) | No (not in the manifest) |
 | Files | Paths or inline | Inline only |
 | Zip writer | The `zip` crate | `src/zipwrite.rs` |
 | Randomness, date | `std` | The worker, through `host.random` and `host.now` |

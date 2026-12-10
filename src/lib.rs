@@ -9,9 +9,12 @@ pub mod dictionary;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod discovery;
 pub mod mapping;
+#[cfg(not(target_arch = "wasm32"))]
+pub mod mqtt;
 pub mod packs;
 pub mod platform;
 pub mod plugin;
+pub mod printer;
 pub mod profiles;
 pub mod project;
 pub mod purge;
