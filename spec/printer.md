@@ -56,3 +56,7 @@ Pure, so it is tested on every target against `tests/fixtures/printer/p2s-status
 ## What needs the printer
 
 The tests never reach a printer: the conformance checks read an address that can't answer, and the translation runs on the saved report. The read itself (sign-in, `pushall`, the version report, the trust check against a real certificate) needs a Bambu printer and its access code.
+
+## Pictures
+
+The manifest sets `artwork` natively, and `artwork` answers with Bambu Studio's picture of the model asked for: the cover it shows when choosing a printer, a 180 × 180 PNG, sent inline (`src/artwork.rs`, from `data/covers/`, copied unchanged from Bambu Studio's `resources/profiles/BBL/<printer model>_cover.png`; NOTICE.md). Every model `machines` lists has one (`tests/artwork.rs`); a model it doesn't list is refused with `invalidParams`. The web build carries none ([web.md](web.md)). Brand logos aren't offered: they are trademarks, a separate decision.

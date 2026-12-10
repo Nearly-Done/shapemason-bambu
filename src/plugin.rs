@@ -398,7 +398,8 @@ impl Plugin for Bambu {
             // Natively the plugin reads a printer over its local network with the access code
             // (spec/printer.md); a browser can't open the connection.
             printer_state: self.loaded.is_none().then(|| PrinterStateSupport { access: vec![access_code()] }),
-            artwork: false,
+            // Natively it answers `artwork` with Bambu Studio's picture of each model.
+            artwork: cfg!(not(target_arch = "wasm32")) && self.loaded.is_none(),
         }
     }
 
@@ -557,6 +558,19 @@ impl Plugin for Bambu {
         let heard = discovery::listen(timeout)
             .map_err(|e| (ErrorCode::Internal, format!("couldn't listen for printers on the network: {e}")))?;
         Ok(DiscoverResult { printers: heard.into_iter().map(|a| self.printer(a)).collect() })
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    fn artwork(&mut self, p: ArtworkParams) -> Answer<ArtworkResult> {
+        if self.loaded.is_some() {
+            return Err((ErrorCode::UnsupportedMethod, "the web build carries no printer pictures".into()));
+        }
+        if self.lib.model(&format!("Bambu Lab {}", p.machine_model)).is_none() {
+            return Err(invalid(format!("no printer model {}", p.machine_model)));
+        }
+        let picture = crate::artwork::cover(&p.machine_model)
+            .map(|png| Picture { image: FileRef::inline(png), media_type: "image/png".into() });
+        Ok(ArtworkResult { picture })
     }
 
     #[cfg(not(target_arch = "wasm32"))]

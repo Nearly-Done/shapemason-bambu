@@ -16,6 +16,7 @@ This work includes and is based on parts of [Bambu Studio](https://github.com/ba
 | --- | --- | --- |
 | `data/profiles/BBL/`, `data/profiles/BBL.json` | `resources/profiles/BBL/`, `resources/profiles/BBL.json` | None |
 | `data/flush/` | `resources/flush/` | None |
+| `data/covers/` | `resources/profiles/BBL/<printer model>_cover.png` | None (native builds only; `src/artwork.rs`) |
 | Preset packs for the web build (`make web`, `target/web/presets/`; `src/packs.rs`) | `resources/profiles/BBL/process/` and `filament/`, as in `data/profiles/BBL/` | Regrouped by printer family into one JSON file per family. Each preset's object is kept with its values unchanged; only the whitespace is dropped. See spec/web.md |
 | `data/settings-dictionary.json` | Setting definitions in `src/libslic3r/PrintConfig.cpp`, config classes in `PrintConfig.hpp`, UI placement in `src/slic3r/GUI/Tab.cpp` | Extracted into JSON by `tools/build_dictionary.py` (labels, tooltips, types, units, ranges, options, defaults, per-object scope) |
 | `src/purge.rs`, `tools/purge_volumes.py` | `src/libslic3r/FlushVolCalc.cpp`, `FlushVolPredictor.cpp`, `src/slic3r/GUI/WipeTowerDialog.cpp` (`CalcFlushingVolumes`), `Plater.cpp` (`get_min_flush_volumes`), `src/slic3r/Utils/ColorSpaceConvert.cpp` | Ported from C++ to Python, then to Rust; same results |

@@ -5,6 +5,8 @@
 //! only. It carries Bambu Studio's presets and data and a port of its purge calculation, which are
 //! Copyright (C) Bambu Lab and AGPL-3.0 licensed; see NOTICE.md.
 
+#[cfg(not(target_arch = "wasm32"))]
+pub mod artwork;
 pub mod dictionary;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod discovery;
