@@ -51,6 +51,8 @@ pub struct Recipe {
     /// By slot number from 1, as text (`"2"`).
     pub filament_changes: BTreeMap<String, BTreeMap<String, String>>,
     pub printer_changes: BTreeMap<String, String>,
+    /// How many plates the project has; 0 or absent is one.
+    pub plates: usize,
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
@@ -180,8 +182,9 @@ pub fn build_settings(
     };
     s.insert("flush_volumes_matrix".into(), strs(matrix));
     s.insert("flush_volumes_vector".into(), rep("140", 2 * n));
-    s.insert("wipe_tower_x".into(), rep("165", 1));
-    s.insert("wipe_tower_y".into(), rep("220", 1));
+    // One wipe tower position per plate, each where the first plate's is.
+    s.insert("wipe_tower_x".into(), rep("165", r.plates.max(1)));
+    s.insert("wipe_tower_y".into(), rep("220", r.plates.max(1)));
     s.insert("nozzle_volume_type".into(), rep("Standard", 1));
 
     // The changes, listed so Bambu keeps them.

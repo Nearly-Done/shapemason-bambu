@@ -73,7 +73,7 @@ All 16 packs come to 5.1 MB, or 302 KB gzipped. Shared parents are repeated in e
 
 ### The module's size
 
-As of protocol v0.3.0 (#4), the module is 2,050,445 bytes, or 362,982 gzipped (level 9). Data is 1.64 MB of that: the machine presets (905 KB of JSON) and the settings dictionary (642 KB). The code is 394 KB. The `release` profile instead of `web` gives 2.28 MB, or 423 KB gzipped.
+As of protocol v0.4.0 (#5), the module is 2,053,179 bytes, or 364,348 gzipped (level 9). Data is 1.64 MB of that: the machine presets (905 KB of JSON) and the settings dictionary (642 KB). The code is 394 KB. The `release` profile instead of `web` gives 2.28 MB, or 423 KB gzipped.
 
 ## The module's interface
 

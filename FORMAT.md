@@ -9,7 +9,7 @@ The C tests show this works. `tools/make_scratch_3mf.py` (ported to `src/project
 3. **Add identity keys:** preset names, `filament_ids` (e.g. `GFA01`), colours, bed type.
 4. **Add project-level values:** filament maps, purge volumes, wipe tower position.
 5. **Apply changes and list them in `different_settings_to_system`,** including per-filament-slot changes at index 1…n.
-6. **Write the geometry and placement.** Use mesh objects wrapped in component objects, placed at the bed centre from `printable_area`. Put names, filaments and per-object overrides in `model_settings.config`.
+6. **Write the geometry and placement.** Use mesh objects wrapped in component objects, placed at the bed centre from `printable_area`. Put names, filaments and per-object overrides in `model_settings.config`. Objects on later plates are moved to their plate (see "Plates").
 
 **Purge volumes** (`flush_volumes_matrix`, n×n, row = from, column = to, in mm³) are worked out per pair like this (FlushVolCalc.cpp):
 - **Minimum:** the nozzle volume (110 on the P2S) less any long-retraction-on-cut volume.
@@ -59,6 +59,13 @@ A minimal settings file also works, because of the reset rule in step 3. It need
 - Per-object overrides don't appear in `different_settings_to_system` and don't change project_settings.
 - Which keys can go where: `PrintObjectConfig` keys work per object and per height range (layer height, supports, brim, seam). `PrintRegionConfig` keys also work per modifier (walls, infill, shells, ironing). See `per_object_scope` in the settings dictionary.
 - Bed types use internal names in the file: "High Temp Plate" is shown as "Smooth PEI Plate / High Temp Plate", and "Supertack Plate" as "Bambu Cool Plate SuperTack".
+
+## Plates
+A project with several plates (written since protocol v0.4.0; [spec/plates.md](spec/plates.md)). This follows Bambu Studio's source (`PartPlateList`, the 3MF loader) and the one-plate projects it accepted. A multi-plate project hasn't been opened in Bambu Studio by hand yet.
+- `Metadata/model_settings.config` has one `<plate>` per plate, in order, `plater_id` from 1. Each plate lists the instances on it as `<model_instance>` entries (`object_id`, `instance_id`). An empty plate is a `<plate>` with no instances. Every plate repeats plate 1's metadata (`plater_name`, `locked`, `filament_map_mode`).
+- `3D/3dmodel.model` holds every plate's objects in one coordinate space. A build item's transform includes its plate's origin: plates sit in a grid `ceil(√n)` across, `1.2 ×` the bed's width apart in X and `1.2 ×` its depth apart towards -Y (`PartPlateList::compute_origin`).
+- `wipe_tower_x` and `wipe_tower_y` in `project_settings.config` have one entry per plate.
+- Height-range ids in `layer_config_ranges.xml` stay the object's 1-based position across the whole project.
 
 ## Height ranges (layer_config_ranges.xml)
 ```xml

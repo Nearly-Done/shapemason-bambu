@@ -6,7 +6,7 @@
 - lists their process and filament presets, flattened the way Bambu Studio loads them;
 - maps Shape Setter's settings (layer height, walls, infill, supports, brim, temperatures…) to Bambu Studio's keys, for the whole print, a filament, an object or a height range;
 - works out purge volumes between filaments exactly as Bambu Studio does;
-- writes a Bambu Studio project 3MF that opens with every setting applied, nothing flagged;
+- writes a Bambu Studio project 3MF that opens with every setting applied, nothing flagged, with the job's objects on as many plates as it numbers;
 - finds Bambu printers on the local network by listening for the announcements they broadcast (it sends nothing to a printer).
 
 It carries Bambu Studio 2.09.02.62's presets and data and ports parts of its code, so it is licensed, like Bambu Studio, under the [GNU AGPL v3](LICENSE). Every build links its source in this repo at the tag it was built from. See [NOTICE.md](NOTICE.md) for the source offer and for what comes from Bambu Studio and what was changed, and [FORMAT.md](FORMAT.md) for the project format it writes.
@@ -33,6 +33,7 @@ Needs Rust (the version in `rust-toolchain.toml`, with its `wasm32-unknown-unkno
 - `tests/fixtures.rs` rebuilds eight projects that Bambu Studio accepted (`tests/fixtures`) and compares every setting, the purge matrix, geometry, placement and object overrides;
 - `tests/purge.rs` checks the purge port against saved Bambu projects;
 - `tests/conformance.rs` runs the protocol's conformance checks with files as paths and inline, and against the web mode with the host supplying packs, and checks the declared slicer;
+- `tests/plates.rs` checks projects with objects on several plates ([spec/plates.md](spec/plates.md));
 - `tests/slicer.rs` checks the Bambu Studio version a host passes ([spec/slicer.md](spec/slicer.md));
 - `tests/packs.rs` checks the preset packs and the web mode natively;
 - `tests/source.rs` checks the source link each build gives, at the tag `make` built it from ([spec/source.md](spec/source.md));

@@ -5,7 +5,9 @@
 //! What makes Bambu Studio treat the file as a project (FORMAT.md): `Application` in
 //! `3D/3dmodel.model` starting `BambuStudio-`; mesh objects wrapped in component objects; names,
 //! filaments and overrides in `Metadata/model_settings.config`; height ranges in
-//! `Metadata/layer_config_ranges.xml`, where an object's id is its 1-based position.
+//! `Metadata/layer_config_ranges.xml`, where an object's id is its 1-based position; one
+//! `<plate>` per plate, each listing its objects' instances, with the objects placed on their
+//! plate in the grid Bambu Studio lays plates out in.
 
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
@@ -44,7 +46,10 @@ pub struct ModelObject {
     pub filament: u32,
     /// Bambu keys set on this object only.
     pub overrides: BTreeMap<String, String>,
-    /// Centre on the bed; `None` lays objects out in a row across the middle.
+    /// Which plate of the project it goes on, from 0 (Bambu Studio's plate 1).
+    pub plate: usize,
+    /// Centre on its plate's bed, in the plate's own coordinates; `None` lays the plate's
+    /// unpositioned objects out in a row across its middle.
     pub position: Option<[f64; 2]>,
     /// Degrees about Z.
     pub rotation_z: f64,
@@ -106,6 +111,25 @@ pub fn g6(v: f64) -> String {
 
 /// The bed's centre from the printer's `printable_area` (`"0x0","256x0",…`).
 pub fn bed_centre(settings: &Map<String, Value>) -> [f64; 2] {
+    let (lo, hi) = bed_bounds(settings);
+    [(lo[0] + hi[0]) / 2.0, (lo[1] + hi[1]) / 2.0]
+}
+
+/// Where plate `index` (from 0) of `plates` sits in the project, from the first plate's origin:
+/// as Bambu Studio lays plates out (`PartPlateList::compute_origin`), in a grid `ceil(√plates)`
+/// across, a fifth of a plate apart, growing to the right and then towards -Y. The plate's size is
+/// the bed's (`printable_area`).
+pub fn plate_origin(settings: &Map<String, Value>, index: usize, plates: usize) -> [f64; 2] {
+    let (lo, hi) = bed_bounds(settings);
+    let (width, depth) = (hi[0] - lo[0], hi[1] - lo[1]);
+    let cols = (plates as f64).sqrt().ceil().max(1.0) as usize;
+    let (col, row) = (index % cols, index / cols);
+    let at = |n: usize, size: f64| n as f64 * size * 1.2;
+    [at(col, width), if row == 0 { 0.0 } else { -at(row, depth) }]
+}
+
+/// The low and high corners of `printable_area`; a 256 mm bed when it has none.
+fn bed_bounds(settings: &Map<String, Value>) -> ([f64; 2], [f64; 2]) {
     let pts: Vec<[f64; 2]> = match settings.get("printable_area") {
         Some(Value::Array(a)) => a
             .iter()
@@ -117,7 +141,7 @@ pub fn bed_centre(settings: &Map<String, Value>) -> [f64; 2] {
         _ => vec![],
     };
     if pts.is_empty() {
-        return [128.0, 128.0];
+        return ([0.0; 2], [256.0; 2]);
     }
     let (mut lo, mut hi) = ([f64::INFINITY; 2], [f64::NEG_INFINITY; 2]);
     for p in &pts {
@@ -126,7 +150,7 @@ pub fn bed_centre(settings: &Map<String, Value>) -> [f64; 2] {
             hi[i] = hi[i].max(p[i]);
         }
     }
-    [(lo[0] + hi[0]) / 2.0, (lo[1] + hi[1]) / 2.0]
+    (lo, hi)
 }
 
 /// The build item transform (3MF's row-vector 3×4) that turns the object about its own centre and
@@ -142,23 +166,53 @@ fn placement(mesh: &Mesh, centre: [f64; 2], rotation_z: f64) -> [f64; 12] {
     [c, s, 0.0, neg(s), c, 0.0, 0.0, 0.0, 1.0, tx, ty, neg(lo[2])]
 }
 
+/// How many plates the project has: one more than the highest plate an object is on, and at
+/// least one.
+pub fn plate_count(objects: &[ModelObject]) -> usize {
+    objects.iter().map(|o| o.plate + 1).max().unwrap_or(1)
+}
+
+/// Each object's centre in the project: its own position, or its place in a row of its plate's
+/// unpositioned objects across the middle of the plate, then moved to its plate (`plate_origin`).
+fn centres(p: &ProjectFile, plates: usize) -> Vec<[f64; 2]> {
+    let centre = bed_centre(p.settings);
+    let width = |o: &ModelObject| {
+        let (lo, hi) = o.mesh.bounds();
+        hi[0] - lo[0]
+    };
+    let gap = 10.0;
+    let mut out = vec![[0.0; 2]; p.objects.len()];
+    for plate in 0..plates {
+        let origin = plate_origin(p.settings, plate, plates);
+        let on: Vec<usize> = (0..p.objects.len()).filter(|&i| p.objects[i].plate == plate).collect();
+        let row: Vec<usize> = on.iter().copied().filter(|&i| p.objects[i].position.is_none()).collect();
+        let total = row.iter().map(|&i| width(&p.objects[i])).sum::<f64>() + gap * row.len().saturating_sub(1) as f64;
+        let mut x = centre[0] - total / 2.0;
+        for &i in &on {
+            let o = &p.objects[i];
+            let local = match o.position {
+                Some(at) => at,
+                None => {
+                    let w = width(o);
+                    x += w + gap;
+                    [x - gap - w / 2.0, centre[1]]
+                }
+            };
+            out[i] = [local[0] + origin[0], local[1] + origin[1]];
+        }
+    }
+    out
+}
+
 /// The project 3MF's bytes.
 pub fn write(p: &ProjectFile) -> std::io::Result<Vec<u8>> {
-    let centre = bed_centre(p.settings);
-    let widths: Vec<f64> = p
-        .objects
-        .iter()
-        .map(|o| {
-            let (lo, hi) = o.mesh.bounds();
-            hi[0] - lo[0]
-        })
-        .collect();
-    let gap = 10.0;
-    let mut x = centre[0] - (widths.iter().sum::<f64>() + gap * p.objects.len().saturating_sub(1) as f64) / 2.0;
+    let plates = plate_count(p.objects);
+    let centres = centres(p, plates);
 
-    let (mut res, mut build, mut meta, mut inst) = (String::new(), String::new(), String::new(), String::new());
+    let (mut res, mut build, mut meta) = (String::new(), String::new(), String::new());
+    let mut inst = vec![String::new(); plates];
     let mut ranges = String::new();
-    for (index, (o, w)) in p.objects.iter().zip(&widths).enumerate() {
+    for (index, (o, centre)) in p.objects.iter().zip(&centres).enumerate() {
         let (mid, wid) = (2 * index + 1, 2 * index + 2);
         let _ = write!(res, "  <object id=\"{mid}\" type=\"model\">\n   <mesh>\n    <vertices>\n");
         for v in &o.mesh.vertices {
@@ -173,9 +227,7 @@ pub fn write(p: &ProjectFile) -> std::io::Result<Vec<u8>> {
             res,
             "  <object id=\"{wid}\" type=\"model\">\n   <components>\n    <component objectid=\"{mid}\" transform=\"1 0 0 0 1 0 0 0 1 0 0 0\"/>\n   </components>\n  </object>\n"
         );
-        let row_centre = [x + w / 2.0, centre[1]];
-        x += w + gap;
-        let t = placement(&o.mesh, o.position.unwrap_or(row_centre), o.rotation_z);
+        let t = placement(&o.mesh, *centre, o.rotation_z);
         let t: Vec<String> = t.iter().map(|v| g6(*v)).collect();
         let _ = writeln!(build, "  <item objectid=\"{wid}\" transform=\"{}\" printable=\"1\"/>", t.join(" "));
 
@@ -195,7 +247,7 @@ pub fn write(p: &ProjectFile) -> std::io::Result<Vec<u8>> {
             crate::platform::new_uuid()
         );
         let _ = write!(
-            inst,
+            inst[o.plate],
             "    <model_instance>\n      <metadata key=\"object_id\" value=\"{wid}\"/>\n      <metadata key=\"instance_id\" value=\"0\"/>\n    </model_instance>\n"
         );
         if !o.height_ranges.is_empty() {
@@ -218,10 +270,16 @@ pub fn write(p: &ProjectFile) -> std::io::Result<Vec<u8>> {
         d = p.date,
         t = escape(p.title)
     );
-    let plate = format!(
-        "  <plate>\n    <metadata key=\"plater_id\" value=\"1\"/>\n    <metadata key=\"plater_name\" value=\"{}\"/>\n    <metadata key=\"locked\" value=\"false\"/>\n    <metadata key=\"filament_map_mode\" value=\"Auto For Flush\"/>\n{inst}  </plate>\n",
-        escape(p.plate_name)
-    );
+    // One plate per number, each with the same settings as the first and its own objects.
+    let mut plate = String::new();
+    for (i, inst) in inst.iter().enumerate() {
+        let _ = write!(
+            plate,
+            "  <plate>\n    <metadata key=\"plater_id\" value=\"{}\"/>\n    <metadata key=\"plater_name\" value=\"{}\"/>\n    <metadata key=\"locked\" value=\"false\"/>\n    <metadata key=\"filament_map_mode\" value=\"Auto For Flush\"/>\n{inst}  </plate>\n",
+            i + 1,
+            escape(p.plate_name)
+        );
+    }
     let model_settings = format!("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<config>\n{meta}{plate}</config>\n");
 
     let mut files: Vec<(&str, String)> = vec![

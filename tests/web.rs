@@ -62,6 +62,9 @@ fn conforms(tag: &str, options: &Options) -> Vec<String> {
         println!("{} {} {}", if c.passed { "ok" } else { "FAIL" }, c.name, c.detail);
     }
     assert!(report.passed(), "{:#?}", report.checks);
+    for check in ["export bambu-3mf on two plates", "export bambu-3mf refuses plate 0"] {
+        assert!(report.checks.iter().any(|c| c.name == check), "{check} wasn't checked");
+    }
     report.checks.iter().map(|c| format!("{}: {}", c.name, c.detail)).collect()
 }
 
