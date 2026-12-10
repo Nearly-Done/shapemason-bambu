@@ -34,6 +34,9 @@ const PLATES: &[(&str, &str)] = &[
 /// Printer models without an enclosure.
 const OPEN_MODELS: &[&str] = &["Bambu Lab A1", "Bambu Lab A1 mini", "Bambu Lab P1P"];
 
+/// The most plates a Bambu Studio project holds (`MAX_PLATES_COUNT` in its `PartPlate.hpp`).
+const MAX_PLATES: u32 = 36;
+
 /// How many filaments a project may load: four AMS units of four slots.
 const FILAMENT_SLOTS: u32 = 16;
 
@@ -242,6 +245,17 @@ impl Bambu {
 
         let mut objects = vec![];
         for o in &job.objects {
+            let plate = match o.plate {
+                None => 0,
+                Some(0) => return Err(invalid(format!("{} is on plate 0; plates are numbered from 1", o.name))),
+                Some(n) if n > MAX_PLATES => {
+                    return Err(invalid(format!(
+                        "{} is on plate {n}; Bambu Studio holds at most {MAX_PLATES}",
+                        o.name
+                    )));
+                }
+                Some(n) => n as usize - 1,
+            };
             if o.slot == 0 || o.slot as usize > n {
                 return Err(invalid(format!("{} prints with slot {}, but the job loads {n}", o.name, o.slot)));
             }
@@ -252,6 +266,7 @@ impl Bambu {
                 name: o.name.clone(),
                 mesh,
                 filament: o.slot,
+                plate,
                 position: o.position,
                 rotation_z: o.rotation_z,
                 ..ModelObject::default()
@@ -335,6 +350,7 @@ impl Bambu {
                 }
             }
         }
+        r.plates = threemf::plate_count(&objects);
         Ok((r, objects))
     }
 }
@@ -367,6 +383,8 @@ impl Plugin for Bambu {
             // The web build keeps its presets in packs: a host may supply them (`presetPack`,
             // `addPresetPack`), and the worker fetches any it hasn't been given.
             preset_packs: self.loaded.is_some().then_some(PresetPacks { fetches: true }),
+            // `export` writes each object to the plate its `plate` names (FORMAT.md, "Plates").
+            multi_plate: true,
         }
     }
 

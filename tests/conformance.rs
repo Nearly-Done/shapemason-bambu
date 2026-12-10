@@ -16,6 +16,11 @@ fn assert_passes(report: &Report) {
         println!("{} {} {}", if c.passed { "ok" } else { "FAIL" }, c.name, c.detail);
     }
     assert!(report.passed(), "{:#?}", report.checks);
+    // The manifest sets `multiPlate`, so the plate checks run (spec/plates.md).
+    let names = names(report);
+    for check in ["export bambu-3mf on two plates", "export bambu-3mf refuses plate 0"] {
+        assert!(names.contains(&check), "{check} wasn't checked: {names:?}");
+    }
 }
 
 fn names(report: &Report) -> Vec<&str> {
