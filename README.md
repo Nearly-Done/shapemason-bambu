@@ -9,7 +9,7 @@
 - writes a Bambu Studio project 3MF that opens with every setting applied, nothing flagged, with the job's objects on as many plates as it numbers;
 - finds Bambu printers on the local network by listening for the announcements they broadcast (it sends nothing to a printer);
 - reads a printer with its access code: the nozzle fitted, the last plate it saw and the filament in each AMS tray, matched to Bambu Studio's presets ([spec/printer.md](spec/printer.md));
-- gives a picture of each printer model, Bambu Studio's own (`artwork`).
+- gives a picture of each printer model and the Bambu Lab mark, Bambu Studio's own (`artwork`).
 
 It carries Bambu Studio 2.09.02.62's presets and data and ports parts of its code, so it is licensed, like Bambu Studio, under the [GNU AGPL v3](LICENSE). Every build links its source in this repo at the tag it was built from. See [NOTICE.md](NOTICE.md) for the source offer and for what comes from Bambu Studio and what was changed, and [FORMAT.md](FORMAT.md) for the project format it writes.
 

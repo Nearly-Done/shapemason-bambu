@@ -568,9 +568,18 @@ impl Plugin for Bambu {
         if self.lib.model(&format!("Bambu Lab {}", p.machine_model)).is_none() {
             return Err(invalid(format!("no printer model {}", p.machine_model)));
         }
-        let picture = crate::artwork::cover(&p.machine_model)
-            .map(|png| Picture { image: FileRef::inline(png), media_type: "image/png".into() });
-        Ok(ArtworkResult { picture })
+        let picture = crate::artwork::cover(&p.machine_model).map(|png| Picture {
+            image: FileRef::inline(png),
+            media_type: "image/png".into(),
+            monochrome: false,
+        });
+        // The mark is one colour (dark grey): a host draws it in its own text colour.
+        let logo = Picture {
+            image: FileRef::inline(crate::artwork::LOGO),
+            media_type: "image/svg+xml".into(),
+            monochrome: true,
+        };
+        Ok(ArtworkResult { picture, logo: Some(logo) })
     }
 
     #[cfg(not(target_arch = "wasm32"))]
