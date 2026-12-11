@@ -200,14 +200,19 @@ impl Bambu {
         })
     }
 
-    /// Catalogue values a preset holds for the settings this plugin maps.
+    /// Catalogue values a preset holds for the settings this plugin maps. A key no preset in the
+    /// chain sets (no Bambu process preset sets `brim_type`) has Bambu Studio's built-in default,
+    /// as Bambu Studio itself does, so every mapped setting has a value.
     fn values(&self, f: &Flat, plate: &str) -> BTreeMap<String, Value> {
         MAPPINGS
             .iter()
             .filter_map(|m| {
                 let key = m.keys_for(plate).first()?;
-                let v = f.first(key)?;
-                Some((m.id.to_string(), m.parse(v)?))
+                let v = match f.first(key) {
+                    Some(v) => m.parse(v)?,
+                    None => m.built_in(key)?,
+                };
+                Some((m.id.to_string(), v))
             })
             .collect()
     }
