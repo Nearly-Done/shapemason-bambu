@@ -15,7 +15,7 @@ crate-type = ["cdylib"]
 
 [dependencies]
 shapesetter-bambu = { path = ".." }
-shapesetter-protocol = { git = "ssh://git@github.com/Nearly-Done/shapesetter-plugin-protocol.git", tag = "v0.6.0" }
+shapesetter-protocol = { path = "../../shapesetter-plugin-protocol/crates/protocol" }
 serde_json = { version = "1", features = ["preserve_order"] }
 
 [lints.clippy]
