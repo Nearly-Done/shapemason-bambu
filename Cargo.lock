@@ -616,7 +616,8 @@ dependencies = [
 
 [[package]]
 name = "shapesetter-plugin-conformance"
-version = "0.6.0"
+version = "0.7.0"
+source = "git+ssh://git@github.com/Nearly-Done/shapesetter-plugin-protocol.git?tag=v0.7.0#9b4454ae1faff6f858f835f812f220994050f9a9"
 dependencies = [
  "serde_json",
  "shapesetter-protocol",
@@ -624,7 +625,8 @@ dependencies = [
 
 [[package]]
 name = "shapesetter-protocol"
-version = "0.6.0"
+version = "0.7.0"
+source = "git+ssh://git@github.com/Nearly-Done/shapesetter-plugin-protocol.git?tag=v0.7.0#9b4454ae1faff6f858f835f812f220994050f9a9"
 dependencies = [
  "schemars",
  "serde",
