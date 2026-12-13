@@ -18,7 +18,7 @@ name = "shapesetter-plugin-bambu"
 path = "src/main.rs"
 
 [dependencies]
-shapesetter-protocol = { git = "ssh://git@github.com/Nearly-Done/shapesetter-plugin-protocol.git", tag = "v0.6.0" }
+shapesetter-protocol = { path = "../shapesetter-plugin-protocol/crates/protocol" }
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["preserve_order"] }
 include_dir = "0.7"
@@ -37,7 +37,7 @@ rustls = { version = "0.23", default-features = false, features = ["ring", "std"
 x509-parser = "0.18"
 
 [dev-dependencies]
-shapesetter-plugin-conformance = { git = "ssh://git@github.com/Nearly-Done/shapesetter-plugin-protocol.git", tag = "v0.6.0" }
+shapesetter-plugin-conformance = { path = "../shapesetter-plugin-protocol/crates/conformance" }
 
 [lints.clippy]
 all = { level = "warn", priority = -1 }
