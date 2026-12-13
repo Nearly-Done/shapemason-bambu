@@ -94,7 +94,7 @@ pub static MAPPINGS: &[Mapping] = &[
             ("Supertack Plate", &["supertack_plate_temp", "supertack_plate_temp_initial_layer"]),
         ],
     },
-    m("print.sequence", &["print_sequence"], ValueKind::Choice(&[("byLayer", "by layer"), ("byObject", "by object")])),
+    m("print.sequence", &["print_sequence"], ValueKind::Choice(&[("byLayer", "by layer"), ("byModel", "by object")])),
 ];
 
 pub fn find(id: &str) -> Option<&'static Mapping> {
