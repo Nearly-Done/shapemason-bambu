@@ -22,7 +22,8 @@ pub struct Setting {
     pub default_cpp: Option<String>,
     /// `process`, `filament` or `printer`.
     pub preset: Option<String>,
-    /// `global-only`, `object` or `object+modifier`.
+    /// Bambu Studio's per-object scope, from its config classes: `global-only`, `object` or
+    /// `object+modifier`.
     pub per_object_scope: Option<String>,
 }
 
@@ -41,8 +42,8 @@ impl Setting {
         }
     }
 
-    /// Whether it can be set per object (and per height range).
-    pub fn per_object(&self) -> bool {
+    /// Whether it can be set per model (and per height range): Bambu Studio sets it per object.
+    pub fn per_model(&self) -> bool {
         matches!(self.per_object_scope.as_deref(), Some("object" | "object+modifier"))
     }
 }

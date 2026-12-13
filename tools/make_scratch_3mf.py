@@ -146,10 +146,10 @@ def mesh(shape):
         return V, T, h
     raise ValueError(shape['shape'])
 
-def model_xml(objects, bed_center):
+def model_xml(models, bed_center):
     res, build, meta_objs, inst = [], [], [], []
-    next_id, x = 1, bed_center[0] - (sum(o.get('size', [o.get('d', 0)])[0] for o in objects) + 10 * max(len(objects) - 1, 0)) / 2
-    for o in objects:
+    next_id, x = 1, bed_center[0] - (sum(o.get('size', [o.get('d', 0)])[0] for o in models) + 10 * max(len(models) - 1, 0)) / 2
+    for o in models:
         V, T, h = mesh(o)
         mid, wid = next_id, next_id + 1
         next_id += 2
@@ -181,7 +181,7 @@ def write(presets_dir, dict_path, recipe_path, out_path, flush_dir=None):
     s = build_settings(presets, known, r, flush_dir)
     mach = presets[('machine', r['printer'])]
     xs = [float(p.split('x')[0]) for p in mach['printable_area']]; ys = [float(p.split('x')[1]) for p in mach['printable_area']]
-    res, build, meta_objs, inst = model_xml(r.get('objects', []), ((min(xs) + max(xs)) / 2, (min(ys) + max(ys)) / 2))
+    res, build, meta_objs, inst = model_xml(r.get('models', []), ((min(xs) + max(xs)) / 2, (min(ys) + max(ys)) / 2))
     today = datetime.date.today().isoformat()
     model = ('<?xml version="1.0" encoding="UTF-8"?>\n'
              '<model unit="millimeter" xml:lang="en-US" xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02" xmlns:BambuStudio="http://schemas.bambulab.com/package/2021">\n'
@@ -206,7 +206,7 @@ def write(presets_dir, dict_path, recipe_path, out_path, flush_dir=None):
     with zipfile.ZipFile(out_path, 'w', zipfile.ZIP_DEFLATED) as z:
         for n in files:
             z.writestr(n, files[n])
-    print(f'{out_path}: {len(s)} settings, {len(r.get("objects", []))} objects, purge {s["flush_volumes_matrix"]}, changes {s["different_settings_to_system"]}')
+    print(f'{out_path}: {len(s)} settings, {len(r.get("models", []))} models, purge {s["flush_volumes_matrix"]}, changes {s["different_settings_to_system"]}')
 
 if __name__ == '__main__':
     if sys.argv[3] == '--merge-only':

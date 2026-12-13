@@ -26,7 +26,7 @@
    "nozzle_temperature": "230"
   }
  },
- "objects": [
+ "models": [
   {
    "name": "Bracket block",
    "shape": "box",

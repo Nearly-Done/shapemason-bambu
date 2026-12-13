@@ -11,7 +11,7 @@ use shapesetter_bambu::dictionary::Dictionary;
 use shapesetter_bambu::profiles::Library;
 use shapesetter_bambu::project::{Presets, Purge, Recipe, build_settings};
 use shapesetter_bambu::purge::FlushData;
-use shapesetter_bambu::threemf::{self, Mesh, ModelObject};
+use shapesetter_bambu::threemf::{self, Mesh, Model};
 
 const FIXTURES: &[&str] = &["C1", "C1b", "C2", "C3", "C3a", "C3b", "C3c", "C3d"];
 /// Written before the research tool computed purge volumes: a flat 280.
@@ -81,12 +81,12 @@ fn shape(o: &Value) -> Mesh {
     }
 }
 
-fn objects(raw: &Value) -> Vec<ModelObject> {
-    raw["objects"]
+fn models(raw: &Value) -> Vec<Model> {
+    raw["models"]
         .as_array()
         .map(|a| {
             a.iter()
-                .map(|o| ModelObject {
+                .map(|o| Model {
                     name: o["name"].as_str().unwrap().into(),
                     mesh: shape(o),
                     filament: o.get("filament").and_then(Value::as_u64).unwrap_or(1) as u32,
@@ -95,7 +95,7 @@ fn objects(raw: &Value) -> Vec<ModelObject> {
                         .and_then(Value::as_object)
                         .map(|m| m.iter().map(|(k, v)| (k.clone(), v.as_str().unwrap().to_string())).collect())
                         .unwrap_or_default(),
-                    ..ModelObject::default()
+                    ..Model::default()
                 })
                 .collect()
         })
@@ -156,17 +156,17 @@ fn stable(text: &str) -> String {
 }
 
 #[test]
-fn geometry_and_objects_match_what_bambu_accepted() {
+fn geometry_and_models_match_what_bambu_accepted() {
     for name in FIXTURES {
         let (r, raw) = recipe(name);
         let s = settings(name);
-        let objs = objects(&raw);
+        let models = models(&raw);
         let bytes = threemf::write(&threemf::ProjectFile {
             title: &r.title,
             plate_name: &r.plate_name,
             version: "02.09.02.62",
             settings: &s,
-            objects: &objs,
+            models: &models,
             date: "2026-12-08",
         })
         .unwrap();

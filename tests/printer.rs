@@ -116,7 +116,7 @@ fn cube_job(variant: Option<&str>) -> ExportParams {
             ..Default::default()
         },
         presets: JobPresets { process: presets.process[0].id.clone() },
-        objects: vec![JobObject { id: "a".into(), name: "A".into(), mesh: "a".into(), slot: 1, ..Default::default() }],
+        models: vec![JobModel { id: "a".into(), name: "A".into(), mesh: "a".into(), slot: 1, ..Default::default() }],
         changes: vec![],
     };
     let stl = shapesetter_plugin_conformance::cube_stl(20.0);

@@ -9,7 +9,7 @@ The C tests show this works. `tools/make_scratch_3mf.py` (ported to `src/project
 3. **Add identity keys:** preset names, `filament_ids` (e.g. `GFA01`), colours, bed type.
 4. **Add project-level values:** filament maps, purge volumes, wipe tower position.
 5. **Apply changes and list them in `different_settings_to_system`,** including per-filament-slot changes at index 1…n.
-6. **Write the geometry and placement.** Use mesh objects wrapped in component objects, placed at the bed centre from `printable_area`. Put names, filaments and per-object overrides in `model_settings.config`. Objects on later plates are moved to their plate (see "Plates").
+6. **Write the geometry and placement.** Use mesh objects wrapped in component objects, placed at the bed centre from `printable_area`. Put names, filaments and per-object overrides in `model_settings.config`. Models on later plates are moved to their plate (see "Plates").
 
 **Purge volumes** (`flush_volumes_matrix`, n×n, row = from, column = to, in mm³) are worked out per pair like this (FlushVolCalc.cpp):
 - **Minimum:** the nozzle volume (110 on the P2S) less any long-retraction-on-cut volume.
@@ -20,7 +20,7 @@ The C tests show this works. `tools/make_scratch_3mf.py` (ported to `src/project
 
 Bambu flags "Purging volumes" whenever the matrix differs from this calculation. `tools/purge_volumes.py` ports it, and `src/purge.rs` ports that; the Rust matches Bambu's C++ (built without fused multiply-adds) on 1.1 million cases. Confirmed in Bambu Studio with five filaments (PLA, PLA Matte, PETG, support): not flagged.
 
-A project with no objects also works. Bambu says "The file does not contain any geometry data" and then loads all the settings, so the user can import their own model afterwards.
+A project with no models also works. Bambu says "The file does not contain any geometry data" and then loads all the settings, so the user can import their own model afterwards.
 
 ## Recipe for a 3MF that Bambu Studio will apply (template route)
 1. Start from a project saved by Bambu Studio for the target printer and filaments. That's the template.
@@ -32,7 +32,7 @@ A project with no objects also works. Bambu says "The file does not contain any 
 
 A minimal settings file also works, because of the reset rule in step 3. It needs the preset names, the identity keys, every filament-preset key (required when there are two or more slots), the project-level keys (`flush_volumes_matrix`, `wipe_tower_x/y`, `filament_colour_type`, `filament_nozzle_map`), and the listed changes. A full template is simpler and safer.
 
-## Global settings (project_settings.config)
+## Project settings (project_settings.config)
 - Flat JSON with about 645 keys. Every value is a string ("0.2", "6%", "1"/"0").
 - Base presets: `print_settings_id`, `printer_settings_id`, and `filament_settings_id[]` with one entry per slot.
 - The number of filaments comes from the length of `filament_colour`. `filament_extruder_variant` and `filament_self_index` must cover every slot, or the settings are rejected.
@@ -52,7 +52,7 @@ A minimal settings file also works, because of the reset rule in step 3. It need
 </object>
 <plate>
   <metadata key="plater_name" value="Hand-written"/>
-  <metadata key="bed_type" value="High Temp Plate"/>        <!-- only when it differs from global -->
+  <metadata key="bed_type" value="High Temp Plate"/>        <!-- only when it differs from the project's -->
   <metadata key="print_sequence" value="by object"/>
 </plate>
 ```

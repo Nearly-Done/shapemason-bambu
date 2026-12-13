@@ -5,4 +5,4 @@
               {"preset":"Bambu PLA Matte @BBL P2S","colour":"#68724D"},
               {"preset":"Bambu PETG Basic @BBL P2S 0.4 nozzle","colour":"#2850E0"},
               {"preset":"Bambu Support For PLA @BBL P2S","colour":"#FFFFFF"}],
- "objects":[{"name":"Block","shape":"box","size":[20,20,10],"filament":1}]}
+ "models":[{"name":"Block","shape":"box","size":[20,20,10],"filament":1}]}

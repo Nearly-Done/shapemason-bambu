@@ -19,7 +19,7 @@ use crate::profiles::{BUNDLED_VERSION, Flat, Kind, Library};
 use crate::project::{self, Presets, Purge, Recipe, RecipeFilament};
 use crate::purge::FlushData;
 use crate::slicer;
-use crate::threemf::{self, HeightRange, ModelObject};
+use crate::threemf::{self, HeightRange, Model};
 
 pub const EXPORT_FORMAT: &str = "bambu-3mf";
 
@@ -221,8 +221,8 @@ impl Bambu {
         self.machine(f).and_then(|m| m.plates.first().map(|p| p.id.clone())).unwrap_or_else(|| PLATES[0].0.into())
     }
 
-    /// The job in Bambu's terms: presets, Bambu keys and objects with their meshes.
-    fn recipe(&self, p: &ExportParams, warnings: &mut Vec<String>) -> Answer<(Recipe, Vec<ModelObject>)> {
+    /// The job in Bambu's terms: presets, Bambu keys and models with their meshes.
+    fn recipe(&self, p: &ExportParams, warnings: &mut Vec<String>) -> Answer<(Recipe, Vec<Model>)> {
         let job = &p.job;
         if job.schema != JOB_SCHEMA {
             return Err(invalid(format!("job schema {} isn't one this plugin reads ({JOB_SCHEMA})", job.schema)));
@@ -258,8 +258,8 @@ impl Bambu {
             ..Recipe::default()
         };
 
-        let mut objects = vec![];
-        for o in &job.objects {
+        let mut models = vec![];
+        for o in &job.models {
             let plate = match o.plate {
                 None => 0,
                 Some(0) => return Err(invalid(format!("{} is on plate 0; plates are numbered from 1", o.name))),
@@ -277,18 +277,18 @@ impl Bambu {
             let file = p.files.get(&o.mesh).ok_or_else(|| invalid(format!("no file {:?} for {}", o.mesh, o.name)))?;
             let bytes = file.read().map_err(invalid)?;
             let mesh = crate::stl::read(&bytes).map_err(|e| invalid(format!("{}: {e}", o.name)))?;
-            objects.push(ModelObject {
+            models.push(Model {
                 name: o.name.clone(),
                 mesh,
                 filament: o.slot,
                 plate,
                 position: o.position,
                 rotation_z: o.rotation_z,
-                ..ModelObject::default()
+                ..Model::default()
             });
         }
-        let object_index = |id: &str| -> Answer<usize> {
-            job.objects.iter().position(|o| o.id == id).ok_or_else(|| invalid(format!("no object {id:?} in the job")))
+        let model_index = |id: &str| -> Answer<usize> {
+            job.models.iter().position(|o| o.id == id).ok_or_else(|| invalid(format!("no model {id:?} in the job")))
         };
 
         for c in &job.changes {
@@ -304,7 +304,7 @@ impl Bambu {
                 let d = self.dict.get(key).ok_or_else(|| invalid(format!("unknown Bambu key {key}")))?;
                 let preset = d.preset.as_deref().unwrap_or("process");
                 match &c.scope {
-                    Scope::Global => match preset {
+                    Scope::Project => match preset {
                         "filament" => {
                             for slot in 1..=n {
                                 r.filament_changes
@@ -332,14 +332,14 @@ impl Bambu {
                         }
                         r.filament_changes.entry(slot.to_string()).or_default().insert(key.to_string(), value.clone());
                     }
-                    Scope::Object { object } => {
-                        if !d.per_object() {
-                            return Err(invalid(format!("{} can't be set per object in Bambu Studio", c.setting)));
+                    Scope::Model { model } => {
+                        if !d.per_model() {
+                            return Err(invalid(format!("{} can't be set per model in Bambu Studio", c.setting)));
                         }
-                        objects[object_index(object)?].overrides.insert(key.to_string(), value.clone());
+                        models[model_index(model)?].overrides.insert(key.to_string(), value.clone());
                     }
-                    Scope::HeightRange { object, min_z, max_z } => {
-                        if !d.per_object() {
+                    Scope::HeightRange { model, min_z, max_z } => {
+                        if !d.per_model() {
                             return Err(invalid(format!(
                                 "{} can't be set per height range in Bambu Studio",
                                 c.setting
@@ -348,7 +348,7 @@ impl Bambu {
                         if !(min_z < max_z && *min_z >= 0.0) {
                             return Err(invalid(format!("bad height range {min_z}–{max_z}")));
                         }
-                        let o = &mut objects[object_index(object)?];
+                        let o = &mut models[model_index(model)?];
                         let range = match o.height_ranges.iter().position(|h| h.min_z == *min_z && h.max_z == *max_z) {
                             Some(i) => &mut o.height_ranges[i],
                             None => {
@@ -365,8 +365,8 @@ impl Bambu {
                 }
             }
         }
-        r.plates = threemf::plate_count(&objects);
-        Ok((r, objects))
+        r.plates = threemf::plate_count(&models);
+        Ok((r, models))
     }
 }
 
@@ -398,7 +398,7 @@ impl Plugin for Bambu {
             // The web build keeps its presets in packs: a host may supply them (`presetPack`,
             // `addPresetPack`), and the worker fetches any it hasn't been given.
             preset_packs: self.loaded.is_some().then_some(PresetPacks { fetches: true }),
-            // `export` writes each object to the plate its `plate` names (FORMAT.md, "Plates").
+            // `export` writes each model to the plate its `plate` names (FORMAT.md, "Plates").
             multi_plate: true,
             // Natively the plugin reads a printer over its local network with the access code
             // (spec/printer.md); a browser can't open the connection.
@@ -503,12 +503,12 @@ impl Plugin for Bambu {
                     m.plate_keys.iter().flat_map(|(_, k)| k.iter().map(|k| k.to_string())).collect()
                 };
                 let d = keys.first().and_then(|k| self.dict.get(k));
-                let mut scopes = vec!["global".to_string()];
+                let mut scopes = vec!["project".to_string()];
                 if d.and_then(|d| d.preset.as_deref()) == Some("filament") {
                     scopes.push("slot".into());
                 }
-                if d.is_some_and(|d| d.per_object()) {
-                    scopes.extend(["object".into(), "heightRange".into()]);
+                if d.is_some_and(|d| d.per_model()) {
+                    scopes.extend(["model".into(), "heightRange".into()]);
                 }
                 SettingMapping {
                     id: m.id.into(),
@@ -615,7 +615,7 @@ impl Plugin for Bambu {
         let mut warnings = vec![];
         self.machine_flat(&p.job.machine.id)?;
         self.need_presets(&p.job.machine.id)?;
-        let (recipe, objects) = self.recipe(&p, &mut warnings)?;
+        let (recipe, models) = self.recipe(&p, &mut warnings)?;
         let presets = Presets::load(&self.lib, &recipe).map_err(|e| invalid(e.to_string()))?;
         // The host passes the installed slicer's version as it read it; only a Bambu Studio
         // version is written into the project.
@@ -641,7 +641,7 @@ impl Plugin for Bambu {
             plate_name: &recipe.plate_name,
             version: &version,
             settings: &settings,
-            objects: &objects,
+            models: &models,
             date: &today(),
         })
         .map_err(|e| (ErrorCode::Internal, e.to_string()))?;

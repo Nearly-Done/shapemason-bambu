@@ -22,7 +22,7 @@
    "colour": "#2850E0"
   }
  ],
- "objects": [
+ "models": [
   {
    "name": "Block",
    "shape": "box",

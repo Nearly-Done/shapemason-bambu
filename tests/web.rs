@@ -133,10 +133,10 @@ fn web_build_answers_as_native() {
         "machine": {"plugin": "bambu", "id": "Bambu Lab P2S 0.4 nozzle", "slots": [
             {"material": "Bambu PLA Basic @BBL P2S", "colour": "#FF6A13"},
             {"material": "Generic PETG @BBL P2S", "colour": "#2850E0"}]},
-        "objects": [{"id": "cube", "name": "Cube", "mesh": "cube", "slot": 2, "rotationZ": 0}],
+        "models": [{"id": "cube", "name": "Cube", "mesh": "cube", "slot": 2, "rotationZ": 0}],
         "changes": [
-            {"setting": "infill.density", "scope": {"kind": "global"}, "value": 25, "by": "user"},
-            {"setting": "infill.density", "scope": {"kind": "object", "object": "cube"}, "value": 40, "by": "user"}]
+            {"setting": "infill.density", "scope": {"kind": "project"}, "value": 25, "by": "user"},
+            {"setting": "infill.density", "scope": {"kind": "model", "model": "cube"}, "value": 40, "by": "user"}]
     });
     let params = json!({
         "job": job, "format": "bambu-3mf",

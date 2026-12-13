@@ -1,6 +1,5 @@
-//! Objects on several plates of one Bambu Studio project (protocol v0.4.0, `JobObject.plate`;
-//! FORMAT.md, "Plates"): one `<plate>` per plate number with each object's instance on its plate,
-//! the plates' objects moved to where Bambu Studio puts each plate, and the per-plate settings.
+//! Models on several plates of one Bambu Studio project (`JobModel.plate`; FORMAT.md, "Plates"):
+//! one `<plate>` per plate number with each model's instance on its plate, the plates' models moved to where Bambu Studio puts each plate, and the per-plate settings.
 
 use std::collections::BTreeMap;
 use std::io::Read;
@@ -9,12 +8,12 @@ use serde_json::{Value, json};
 use shapesetter_bambu::plugin::Bambu;
 use shapesetter_protocol::serve::{Plugin, handle};
 
-/// The objects, as (name, plate, position).
-type Objects<'a> = &'a [(&'a str, Option<u32>, Option<[f64; 2]>)];
+/// The models, as (name, plate, position).
+type Models<'a> = &'a [(&'a str, Option<u32>, Option<[f64; 2]>)];
 
-fn request(objects: Objects) -> Value {
+fn request(models: Models) -> Value {
     let stl = shapesetter_plugin_conformance::cube_stl(20.0);
-    let objects: Vec<Value> = objects
+    let models: Vec<Value> = models
         .iter()
         .map(|(name, plate, position)| {
             let mut o = json!({"id": name, "name": name, "mesh": "cube", "slot": 1, "rotationZ": 0});
@@ -34,21 +33,21 @@ fn request(objects: Objects) -> Value {
             "schema": 1, "title": "Plates", "presets": {"process": "0.20mm Standard @BBL P2S"},
             "machine": {"plugin": "bambu", "id": "Bambu Lab P2S 0.4 nozzle",
                 "slots": [{"material": "Bambu PLA Basic @BBL P2S", "colour": "#FF6A13"}]},
-            "objects": objects,
+            "models": models,
             "changes": [
-                {"setting": "infill.density", "scope": {"kind": "object", "object": objects.last().map_or("", |o| o["id"].as_str().unwrap())}, "value": 40, "by": "user"}
+                {"setting": "infill.density", "scope": {"kind": "model", "model": models.last().map_or("", |o| o["id"].as_str().unwrap())}, "value": 40, "by": "user"}
             ]
         }
     }})
 }
 
-fn answer(objects: Objects) -> Value {
-    serde_json::to_value(handle(&mut Bambu::default(), &request(objects).to_string())).unwrap()
+fn answer(models: Models) -> Value {
+    serde_json::to_value(handle(&mut Bambu::default(), &request(models).to_string())).unwrap()
 }
 
 /// The project's files by name, for a job that exports.
-fn export(objects: Objects) -> BTreeMap<String, String> {
-    let r = answer(objects);
+fn export(models: Models) -> BTreeMap<String, String> {
+    let r = answer(models);
     let b64 = r["result"]["file"]["base64"].as_str().unwrap_or_else(|| panic!("{r:.400}"));
     let bytes = shapesetter_protocol::files::base64_decode(b64).unwrap();
     let mut zip = zip::ZipArchive::new(std::io::Cursor::new(bytes)).unwrap();
@@ -62,7 +61,7 @@ fn export(objects: Objects) -> BTreeMap<String, String> {
         .collect()
 }
 
-/// Each `<plate>` in model_settings.config: its metadata lines, and the object ids it holds.
+/// Each `<plate>` in model_settings.config: its metadata lines, and the `object_id`s it holds.
 fn plates(files: &BTreeMap<String, String>) -> Vec<(Vec<String>, Vec<String>)> {
     let ms = &files["Metadata/model_settings.config"];
     ms.split("<plate>")
@@ -81,7 +80,7 @@ fn plates(files: &BTreeMap<String, String>) -> Vec<(Vec<String>, Vec<String>)> {
         .collect()
 }
 
-/// Each build item's X/Y translation, in the job's object order.
+/// Each build item's X/Y translation, in the job's model order.
 fn translations(files: &BTreeMap<String, String>) -> Vec<[f64; 2]> {
     files["3D/3dmodel.model"]
         .split("<item ")
@@ -94,7 +93,7 @@ fn translations(files: &BTreeMap<String, String>) -> Vec<[f64; 2]> {
         .collect()
 }
 
-/// The object ids model_settings.config gives, in order.
+/// The `<object>` ids model_settings.config gives, one per model, in order.
 fn object_ids(files: &BTreeMap<String, String>) -> Vec<String> {
     files["Metadata/model_settings.config"]
         .split("<object id=\"")
@@ -134,7 +133,7 @@ fn the_manifest_says_it_writes_several_plates() {
 }
 
 #[test]
-fn a_two_plate_job_writes_both_plates_each_object_on_its_own() {
+fn a_two_plate_job_writes_both_plates_each_model_on_its_own() {
     let one = export(&[("a", None, None), ("b", Some(1), None), ("c", Some(2), None)]);
     let ids = object_ids(&one);
     assert_eq!(ids.len(), 3);
@@ -149,7 +148,7 @@ fn a_two_plate_job_writes_both_plates_each_object_on_its_own() {
     assert_eq!(without_id(&plates[0].0), without_id(&plates[1].0));
 
     // Plate 2 sits a fifth of a plate to the right of plate 1 (two plates: one row of two), and its
-    // lone object is centred on it, as plate 1's would be.
+    // lone model is centred on it, as plate 1's would be.
     let (w, d) = bed(&one);
     let t = translations(&one);
     let centre = [w / 2.0, d / 2.0];
@@ -157,7 +156,7 @@ fn a_two_plate_job_writes_both_plates_each_object_on_its_own() {
     assert!(close(t[2], [centre[0] + 1.2 * w, centre[1]]), "{t:?}");
     assert!(close([(t[0][0] + t[1][0]) / 2.0, t[0][1]], centre), "plate 1's row is centred: {t:?}");
 
-    // One wipe tower position per plate; the per-object override stays with its object.
+    // One wipe tower position per plate; the per-model override stays with its model.
     let s = settings(&one);
     assert_eq!(s["wipe_tower_x"], json!(["165", "165"]));
     assert_eq!(s["wipe_tower_y"], json!(["220", "220"]));
@@ -176,7 +175,7 @@ fn positions_are_in_their_plates_coordinates() {
     assert!(close(t[2], [w / 2.0 + 1.2 * w, d / 2.0 - 1.2 * d]), "{t:?}");
     let plates = plates(&files);
     assert_eq!(plates.len(), 4);
-    assert!(plates[1].1.is_empty(), "plate 2 has no objects and is still written");
+    assert!(plates[1].1.is_empty(), "plate 2 has no models and is still written");
     assert_eq!(settings(&files)["wipe_tower_x"].as_array().unwrap().len(), 4);
 }
 

@@ -19,7 +19,7 @@ fn export(slicer_version: Option<&str>) -> (Vec<String>, String) {
             "schema": 1, "title": "Cube", "presets": {"process": "0.20mm Standard @BBL P2S"},
             "machine": {"plugin": "bambu", "id": "Bambu Lab P2S 0.4 nozzle",
                 "slots": [{"material": "Bambu PLA Basic @BBL P2S", "colour": "#FF6A13"}]},
-            "objects": [{"id": "cube", "name": "Cube", "mesh": "cube", "slot": 1, "rotationZ": 0}],
+            "models": [{"id": "cube", "name": "Cube", "mesh": "cube", "slot": 1, "rotationZ": 0}],
             "changes": []
         }
     });
