@@ -5,16 +5,16 @@
 use std::io::Read;
 
 use serde_json::{Value, json};
-use shapesetter_bambu::plugin::Bambu;
-use shapesetter_bambu::profiles::BUNDLED_VERSION;
-use shapesetter_protocol::serve::handle;
+use shapestudio_bambu::plugin::Bambu;
+use shapestudio_bambu::profiles::BUNDLED_VERSION;
+use shapestudio_protocol::serve::handle;
 
 /// Export a cube for `slicer_version`; gives the warnings and the version the project names.
 fn export(slicer_version: Option<&str>) -> (Vec<String>, String) {
-    let stl = shapesetter_plugin_conformance::cube_stl(20.0);
+    let stl = shapestudio_plugin_conformance::cube_stl(20.0);
     let mut params = json!({
         "format": "bambu-3mf",
-        "files": {"cube": {"base64": shapesetter_protocol::files::base64_encode(&stl)}},
+        "files": {"cube": {"base64": shapestudio_protocol::files::base64_encode(&stl)}},
         "job": {
             "schema": 1, "title": "Cube", "presets": {"process": "0.20mm Standard @BBL P2S"},
             "machine": {"plugin": "bambu", "id": "Bambu Lab P2S 0.4 nozzle",
@@ -30,7 +30,7 @@ fn export(slicer_version: Option<&str>) -> (Vec<String>, String) {
     let r: Value = serde_json::to_value(handle(&mut Bambu::default(), &req.to_string())).unwrap();
     let result = &r["result"];
     let warnings = serde_json::from_value(result["warnings"].clone()).unwrap_or_default();
-    let bytes = shapesetter_protocol::files::base64_decode(result["file"]["base64"].as_str().expect("a file")).unwrap();
+    let bytes = shapestudio_protocol::files::base64_decode(result["file"]["base64"].as_str().expect("a file")).unwrap();
     let mut zip = zip::ZipArchive::new(std::io::Cursor::new(bytes)).unwrap();
     let mut model = String::new();
     zip.by_name("3D/3dmodel.model").unwrap().read_to_string(&mut model).unwrap();

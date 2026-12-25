@@ -3,10 +3,10 @@
 //! native plugin with it (spec/web.md). `tests/web.rs` checks the same through the real wasm.
 
 use serde_json::{Value, json};
-use shapesetter_bambu::packs::{self, Pack};
-use shapesetter_bambu::plugin::Bambu;
-use shapesetter_bambu::profiles::Library;
-use shapesetter_protocol::serve::handle;
+use shapestudio_bambu::packs::{self, Pack};
+use shapestudio_bambu::plugin::Bambu;
+use shapestudio_bambu::profiles::Library;
+use shapestudio_protocol::serve::handle;
 
 const P2S: &str = "Bambu Lab P2S 0.4 nozzle";
 
@@ -76,7 +76,7 @@ fn host_supplies_packs_through_the_protocol() {
     let lib = Library::bundled();
     let p2s = packs::build_family(lib, "Bambu Lab P2S").unwrap().to_json();
     let x1c = packs::build_family(lib, "Bambu Lab X1 Carbon").unwrap().to_json();
-    let inline = |bytes: &[u8]| json!({"base64": shapesetter_protocol::files::base64_encode(bytes)});
+    let inline = |bytes: &[u8]| json!({"base64": shapestudio_protocol::files::base64_encode(bytes)});
     let id = packs::pack_id("Bambu Lab P2S");
 
     let mut web = Bambu::web();

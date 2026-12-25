@@ -7,7 +7,7 @@
 //! (spec/printer.md).
 
 use serde_json::Value;
-use shapesetter_protocol::{
+use shapestudio_protocol::{
     Certainty, FilamentUnit, InstalledNozzle, Match, PlateReading, PrinterState, UnitKind, UnitSlot,
 };
 

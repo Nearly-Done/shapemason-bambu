@@ -24,7 +24,7 @@ The plugin checks `slicerVersion` itself. Bambu Studio's version has four dotted
 - **Anything else** is not used: a marketing version such as `2.3.0`, another app's version, or text that isn't a version. The project is written for `BUNDLED_VERSION`, and `export` warns that the given value isn't a Bambu Studio version. The check also keeps a host's text out of the project's XML.
 - **No version** (Bambu Studio not installed, or a web host) writes the project for `BUNDLED_VERSION`, without a warning.
 
-Before protocol `v0.3.0` Shape Setter's CLI and Mac app made this check and sent nothing when it failed, so no warning was given.
+Before protocol `v0.3.0` the host's CLI and Mac app made this check and sent nothing when it failed, so no warning was given.
 
 ## Tests
 

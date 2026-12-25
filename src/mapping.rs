@@ -1,4 +1,4 @@
-//! Shape Setter catalogue settings onto Bambu Studio keys: which keys each writes, how its value is
+//! Shape Studio catalogue settings onto Bambu Studio keys: which keys each writes, how its value is
 //! written, and back again for reading preset values.
 
 use serde_json::Value;

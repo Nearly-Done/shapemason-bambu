@@ -1,6 +1,6 @@
 # Models on several plates
 
-`export` writes one Bambu Studio project with as many plates as the job numbers, each model on its plate (`JobModel.plate`; PROTOCOL.md, "The job"). The manifest says so with `multiPlate: true`, in the native and web builds alike, so Shape Setter may send models on plates above 1. How the plates look in the file is in [FORMAT.md](../FORMAT.md), "Plates".
+`export` writes one Bambu Studio project with as many plates as the job numbers, each model on its plate (`JobModel.plate`; PROTOCOL.md, "The job"). The manifest says so with `multiPlate: true`, in the native and web builds alike, so Shape Studio may send models on plates above 1. How the plates look in the file is in [FORMAT.md](../FORMAT.md), "Plates".
 
 ## What the job says, and what the plugin does
 
@@ -20,7 +20,7 @@ Bambu Studio keeps every plate's models in one coordinate space, with the plates
 - The grid is `ceil(√n)` plates across for `n` plates. It fills to the right, then the next row goes towards -Y.
 - Plates are a plate's width (or depth) plus a fifth apart. The plate's size is the bed's, from `printable_area`.
 
-A 256 mm bed with two plates puts plate 2's origin at X 307.2. Shape Setter's own layout (`crates/rules/src/arrange.rs`) uses the same grid.
+A 256 mm bed with two plates puts plate 2's origin at X 307.2. Shape Studio's own layout in Build mode uses the same grid.
 
 ## Tests
 

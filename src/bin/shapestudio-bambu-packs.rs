@@ -1,11 +1,11 @@
-//! `shapesetter-bambu-packs <dir>`: write the web build's preset packs, one per printer family,
+//! `shapestudio-bambu-packs <dir>`: write the web build's preset packs, one per printer family,
 //! and their `index.json` into `<dir>` (spec/web.md). `make web` runs it into `target/web/presets`.
 
 use std::io::Write;
 use std::path::PathBuf;
 
-use shapesetter_bambu::packs::{self, Index, IndexEntry, LICENCE, PACK_FORMAT, SOURCE};
-use shapesetter_bambu::profiles::{BUNDLED_VERSION, Library};
+use shapestudio_bambu::packs::{self, Index, IndexEntry, LICENCE, PACK_FORMAT, SOURCE};
+use shapestudio_bambu::profiles::{BUNDLED_VERSION, Library};
 
 fn gzip_len(bytes: &[u8]) -> std::io::Result<u64> {
     let mut gz = flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::best());
@@ -15,7 +15,7 @@ fn gzip_len(bytes: &[u8]) -> std::io::Result<u64> {
 
 fn main() -> std::io::Result<()> {
     let Some(dir) = std::env::args().nth(1).map(PathBuf::from) else {
-        eprintln!("usage: shapesetter-bambu-packs <dir>");
+        eprintln!("usage: shapestudio-bambu-packs <dir>");
         std::process::exit(2);
     };
     let mut entries = vec![];

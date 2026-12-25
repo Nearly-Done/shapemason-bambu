@@ -1,7 +1,7 @@
 //! The Bambu Lab plugin as a WebAssembly module for a browser worker (spec/web.md).
 //!
 //! The module has no JavaScript bindings generator behind it: `web/worker.js` drives these plain
-//! exports, and supplies the two imports in `shapesetter_bambu::platform` (`host.random`,
+//! exports, and supplies the two imports in `shapestudio_bambu::platform` (`host.random`,
 //! `host.now`). Strings cross as UTF-8 bytes: the worker writes its input into memory from
 //! [`alloc`], calls a function with the pointer and length, frees the input with [`dealloc`], and
 //! reads the function's output (`len` bytes at [`output`]) before the next call.
@@ -18,7 +18,7 @@
 
 use std::cell::RefCell;
 
-use shapesetter_bambu::plugin::Bambu;
+use shapestudio_bambu::plugin::Bambu;
 
 thread_local! {
     static PLUGIN: RefCell<Option<Bambu>> = const { RefCell::new(None) };
@@ -76,7 +76,7 @@ pub extern "C" fn output() -> *const u8 {
 pub unsafe extern "C" fn handle(ptr: *const u8, len: usize) -> usize {
     // SAFETY: the caller's contract.
     let message = std::str::from_utf8(unsafe { input(ptr, len) }).unwrap_or("");
-    let response = with_plugin(|p| shapesetter_protocol::serve::handle(p, message));
+    let response = with_plugin(|p| shapestudio_protocol::serve::handle(p, message));
     set_output(serde_json::to_vec(&response).expect("a response always serialises"))
 }
 

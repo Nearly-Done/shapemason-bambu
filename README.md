@@ -1,10 +1,10 @@
-# Shape Setter plugin for Bambu Lab printers
+# Shape Studio plugin for Bambu Lab printers
 
-`shapesetter-plugin-bambu` lets [Shape Setter](https://github.com/Nearly-Done/shapesetter) prepare print jobs for Bambu Lab printers. It speaks the [Shape Setter plugin protocol](https://github.com/Nearly-Done/shapesetter-plugin-protocol) and:
+`shapestudio-plugin-bambu` lets [Shape Studio](https://github.com/Nearly-Done/shape-studio) prepare print jobs for Bambu Lab printers in its Build mode. It speaks the [Shape Studio plugin protocol](https://github.com/Nearly-Done/shape-studio-plugin-protocol) and:
 
 - lists Bambu Lab printers, build plates and AMS slots from Bambu Studio's own machine presets;
 - lists their process and filament presets, flattened the way Bambu Studio loads them;
-- maps Shape Setter's settings (layer height, walls, infill, supports, brim, temperatures…) to Bambu Studio's keys, for the project, a filament slot, a model or a height range;
+- maps Shape Studio's settings (layer height, walls, infill, supports, brim, temperatures…) to Bambu Studio's keys, for the project, a filament slot, a model or a height range;
 - works out purge volumes between filaments exactly as Bambu Studio does;
 - writes a Bambu Studio project 3MF that opens with every setting applied, nothing flagged, with the job's models on as many plates as it numbers;
 - finds Bambu printers on the local network by listening for the announcements they broadcast (it sends nothing to a printer);
@@ -15,14 +15,14 @@ It carries Bambu Studio 2.09.02.62's presets and data and ports parts of its cod
 
 ## Running it
 
-It is a normal program; Shape Setter starts it and talks to it over standard input and output, and so can you:
+It is a normal program; Shape Studio starts it and talks to it over standard input and output, and so can you:
 
 ```bash
 cargo build --release
-echo '{"protocol":1,"id":1,"method":"manifest","params":{}}' | target/release/shapesetter-plugin-bambu
+echo '{"protocol":1,"id":1,"method":"manifest","params":{}}' | target/release/shapestudio-plugin-bambu
 ```
 
-Shape Setter finds it by name (`shapesetter-plugin-bambu`) on `SHAPESETTER_PLUGIN_PATH`, beside the app, or in `~/Library/Application Support/ShapeSetter/Plugins`. Its manifest names Bambu Studio as the app its projects open in (bundle id, app name, where to read the version), so a host knows nothing about Bambu Studio itself; see [spec/slicer.md](spec/slicer.md).
+Shape Studio finds it by name (`shapestudio-plugin-bambu`) on `SHAPESTUDIO_PLUGIN_PATH`, beside the app, or in `~/Library/Application Support/ShapeStudio/Plugins`. Its manifest names Bambu Studio as the app its projects open in (bundle id, app name, where to read the version), so a host knows nothing about Bambu Studio itself; see [spec/slicer.md](spec/slicer.md).
 
 ## In a browser
 

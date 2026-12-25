@@ -2,9 +2,9 @@
 
 use std::collections::BTreeSet;
 
-use shapesetter_bambu::plugin::Bambu;
-use shapesetter_protocol::serve::Plugin;
-use shapesetter_protocol::*;
+use shapestudio_bambu::plugin::Bambu;
+use shapestudio_protocol::serve::Plugin;
+use shapestudio_protocol::*;
 
 #[test]
 fn every_model_has_a_picture_and_the_bambu_mark_and_an_unknown_one_is_refused() {

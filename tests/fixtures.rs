@@ -7,11 +7,11 @@ use std::io::Read;
 use std::path::PathBuf;
 
 use serde_json::{Map, Value};
-use shapesetter_bambu::dictionary::Dictionary;
-use shapesetter_bambu::profiles::Library;
-use shapesetter_bambu::project::{Presets, Purge, Recipe, build_settings};
-use shapesetter_bambu::purge::FlushData;
-use shapesetter_bambu::threemf::{self, Mesh, Model};
+use shapestudio_bambu::dictionary::Dictionary;
+use shapestudio_bambu::profiles::Library;
+use shapestudio_bambu::project::{Presets, Purge, Recipe, build_settings};
+use shapestudio_bambu::purge::FlushData;
+use shapestudio_bambu::threemf::{self, Mesh, Model};
 
 const FIXTURES: &[&str] = &["C1", "C1b", "C2", "C3", "C3a", "C3b", "C3c", "C3d"];
 /// Written before the research tool computed purge volumes: a flat 280.

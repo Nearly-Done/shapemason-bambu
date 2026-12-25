@@ -1,21 +1,21 @@
 [package]
-name = "shapesetter-plugin-bambu-web"
+name = "shapestudio-plugin-bambu-web"
 description = "The Bambu Lab plugin built for a browser worker: the protocol over messages, presets per printer family"
 version = "0.1.0"
 edition = "2024"
 license = "AGPL-3.0-only"
-repository = "https://github.com/Nearly-Done/shapesetter-bambu"
+repository = "https://github.com/Nearly-Done/shape-studio-bambu"
 publish = false
 
-# Build with `make web` (cargo build -p shapesetter-plugin-bambu-web --release --target
+# Build with `make web` (cargo build -p shapestudio-plugin-bambu-web --release --target
 # wasm32-unknown-unknown). On any other target the crate is empty.
 [lib]
-name = "shapesetter_plugin_bambu"
+name = "shapestudio_plugin_bambu"
 crate-type = ["cdylib"]
 
 [dependencies]
-shapesetter-bambu = { path = ".." }
-shapesetter-protocol = { git = "ssh://git@github.com/Nearly-Done/shapesetter-plugin-protocol.git", tag = "v0.7.0" }
+shapestudio-bambu = { path = ".." }
+shapestudio-protocol = { git = "ssh://git@github.com/Nearly-Done/shape-studio-plugin-protocol.git", tag = "v0.8.0" }
 serde_json = { version = "1", features = ["preserve_order"] }
 
 [lints.clippy]

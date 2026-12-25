@@ -5,14 +5,14 @@ use std::collections::BTreeMap;
 use std::io::Read;
 
 use serde_json::{Value, json};
-use shapesetter_bambu::plugin::Bambu;
-use shapesetter_protocol::serve::{Plugin, handle};
+use shapestudio_bambu::plugin::Bambu;
+use shapestudio_protocol::serve::{Plugin, handle};
 
 /// The models, as (name, plate, position).
 type Models<'a> = &'a [(&'a str, Option<u32>, Option<[f64; 2]>)];
 
 fn request(models: Models) -> Value {
-    let stl = shapesetter_plugin_conformance::cube_stl(20.0);
+    let stl = shapestudio_plugin_conformance::cube_stl(20.0);
     let models: Vec<Value> = models
         .iter()
         .map(|(name, plate, position)| {
@@ -28,7 +28,7 @@ fn request(models: Models) -> Value {
         .collect();
     json!({"protocol": 1, "id": 1, "method": "export", "params": {
         "format": "bambu-3mf",
-        "files": {"cube": {"base64": shapesetter_protocol::files::base64_encode(&stl)}},
+        "files": {"cube": {"base64": shapestudio_protocol::files::base64_encode(&stl)}},
         "job": {
             "schema": 1, "title": "Plates", "presets": {"process": "0.20mm Standard @BBL P2S"},
             "machine": {"plugin": "bambu", "id": "Bambu Lab P2S 0.4 nozzle",
@@ -49,7 +49,7 @@ fn answer(models: Models) -> Value {
 fn export(models: Models) -> BTreeMap<String, String> {
     let r = answer(models);
     let b64 = r["result"]["file"]["base64"].as_str().unwrap_or_else(|| panic!("{r:.400}"));
-    let bytes = shapesetter_protocol::files::base64_decode(b64).unwrap();
+    let bytes = shapestudio_protocol::files::base64_decode(b64).unwrap();
     let mut zip = zip::ZipArchive::new(std::io::Cursor::new(bytes)).unwrap();
     (0..zip.len())
         .map(|i| {

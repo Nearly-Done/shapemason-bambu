@@ -1,12 +1,12 @@
-//! The plugin's answers to the Shape Setter protocol.
+//! The plugin's answers to the Shape Studio protocol.
 
 use std::borrow::Cow;
 use std::collections::{BTreeMap, BTreeSet};
 
 use serde_json::Value;
-use shapesetter_protocol::envelope::Empty;
-use shapesetter_protocol::serve::{Answer, Plugin, invalid};
-use shapesetter_protocol::*;
+use shapestudio_protocol::envelope::Empty;
+use shapestudio_protocol::serve::{Answer, Plugin, invalid};
+use shapestudio_protocol::*;
 
 use crate::dictionary::Dictionary;
 #[cfg(not(target_arch = "wasm32"))]

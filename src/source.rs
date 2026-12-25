@@ -1,15 +1,15 @@
 // Where a build's AGPL source is: the public repository at the tag the build was made from
 // (NOTICE.md, "Source"). `build.rs` includes this file to compute the link at compile time, and
-// the library compiles it as `shapesetter_bambu::source` for its tests, so both agree.
+// the library compiles it as `shapestudio_bambu::source` for its tests, so both agree.
 //
 // No inner doc comments or attributes here: `include!` in build.rs can't take them.
 
 /// The public repository every build's source offer points at.
-pub const REPOSITORY: &str = "https://github.com/Nearly-Done/shapesetter-bambu";
+pub const REPOSITORY: &str = "https://github.com/Nearly-Done/shape-studio-bambu";
 
 /// The environment variable that names the tag a build is made from. `make` sets it from
 /// `git describe --tags --exact-match`; empty or unset means an untagged development build.
-pub const TAG_VAR: &str = "SHAPESETTER_BAMBU_TAG";
+pub const TAG_VAR: &str = "SHAPESTUDIO_BAMBU_TAG";
 
 /// The source link for a build made from `tag`: `<REPOSITORY>/tree/<tag>`. An untagged build
 /// (no tag, or an empty one) links the repository itself, since there is no tag to name. A tag
