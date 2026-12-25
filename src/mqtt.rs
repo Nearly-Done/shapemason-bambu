@@ -16,7 +16,7 @@ use rustls::crypto::{CryptoProvider, WebPkiSupportedAlgorithms};
 use rustls::pki_types::{CertificateDer, ServerName, UnixTime};
 use rustls::{ClientConfig, ClientConnection, DigitallySignedStruct, SignatureScheme, StreamOwned};
 use serde_json::{Value, json};
-use shapestudio_protocol::{PrinterStateResult, ReadStatus};
+use shapemason_protocol::{PrinterStateResult, ReadStatus};
 
 use crate::printer::merge;
 
@@ -265,7 +265,7 @@ pub fn read(address: &str, serial: &str, code: &str, timeout: Duration) -> Resul
         None => unreachable(&e),
     };
 
-    let client_id = format!("shapestudio-{}", std::process::id());
+    let client_id = format!("shapemason-{}", std::process::id());
     packets.stream.write_all(&connect_packet(&client_id, code)).map_err(io)?;
     match packets.next(deadline, &reader).map_err(io)? {
         Some((0x20, body)) if body.len() >= 2 => match body[1] {

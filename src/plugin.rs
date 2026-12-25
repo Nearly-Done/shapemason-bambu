@@ -1,12 +1,12 @@
-//! The plugin's answers to the Shape Studio protocol.
+//! The plugin's answers to the Shape Mason protocol.
 
 use std::borrow::Cow;
 use std::collections::{BTreeMap, BTreeSet};
 
 use serde_json::Value;
-use shapestudio_protocol::envelope::Empty;
-use shapestudio_protocol::serve::{Answer, Plugin, invalid};
-use shapestudio_protocol::*;
+use shapemason_protocol::envelope::Empty;
+use shapemason_protocol::serve::{Answer, Plugin, invalid};
+use shapemason_protocol::*;
 
 use crate::dictionary::Dictionary;
 #[cfg(not(target_arch = "wasm32"))]

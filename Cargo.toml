@@ -1,24 +1,24 @@
 [package]
-name = "shapestudio-bambu"
-description = "Shape Studio plugin for Bambu Lab printers: Bambu Studio presets, purge volumes and project 3MF export"
+name = "shapemason-bambu"
+description = "Shape Mason plugin for Bambu Lab printers: Bambu Studio presets, purge volumes and project 3MF export"
 version = "0.1.0"
 edition = "2024"
 license = "AGPL-3.0-only"
-repository = "https://github.com/Nearly-Done/shape-studio-bambu"
+repository = "https://github.com/Nearly-Done/shapemason-bambu"
 publish = false
 
 [workspace]
 members = [".", "web"]
 
 [lib]
-name = "shapestudio_bambu"
+name = "shapemason_bambu"
 
 [[bin]]
-name = "shapestudio-plugin-bambu"
+name = "shapemason-plugin-bambu"
 path = "src/main.rs"
 
 [dependencies]
-shapestudio-protocol = { git = "ssh://git@github.com/Nearly-Done/shape-studio-plugin-protocol.git", tag = "v0.8.0" }
+shapemason-protocol = { git = "ssh://git@github.com/Nearly-Done/shapemason-plugin-protocol.git", tag = "v0.8.0" }
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["preserve_order"] }
 include_dir = "0.7"
@@ -37,7 +37,7 @@ rustls = { version = "0.23", default-features = false, features = ["ring", "std"
 x509-parser = "0.18"
 
 [dev-dependencies]
-shapestudio-plugin-conformance = { git = "ssh://git@github.com/Nearly-Done/shape-studio-plugin-protocol.git", tag = "v0.8.0" }
+shapemason-plugin-conformance = { git = "ssh://git@github.com/Nearly-Done/shapemason-plugin-protocol.git", tag = "v0.8.0" }
 
 [lints.clippy]
 all = { level = "warn", priority = -1 }

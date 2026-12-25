@@ -1,7 +1,7 @@
 //! Bambu Studio, the app this plugin's projects open in: how a host finds it, and which version
 //! strings the plugin takes from it (spec/slicer.md).
 
-use shapestudio_protocol::{MacosApp, Slicer};
+use shapemason_protocol::{MacosApp, Slicer};
 
 /// The name a host shows for the slicer.
 pub const NAME: &str = "Bambu Studio";

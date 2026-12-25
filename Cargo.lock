@@ -589,7 +589,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "shapestudio-bambu"
+name = "shapemason-bambu"
 version = "0.1.0"
 dependencies = [
  "flate2",
@@ -597,8 +597,8 @@ dependencies = [
  "rustls",
  "serde",
  "serde_json",
- "shapestudio-plugin-conformance",
- "shapestudio-protocol",
+ "shapemason-plugin-conformance",
+ "shapemason-protocol",
  "socket2",
  "uuid",
  "x509-parser",
@@ -606,24 +606,24 @@ dependencies = [
 ]
 
 [[package]]
-name = "shapestudio-plugin-bambu-web"
+name = "shapemason-plugin-bambu-web"
 version = "0.1.0"
 dependencies = [
  "serde_json",
- "shapestudio-bambu",
- "shapestudio-protocol",
+ "shapemason-bambu",
+ "shapemason-protocol",
 ]
 
 [[package]]
-name = "shapestudio-plugin-conformance"
+name = "shapemason-plugin-conformance"
 version = "0.8.0"
 dependencies = [
  "serde_json",
- "shapestudio-protocol",
+ "shapemason-protocol",
 ]
 
 [[package]]
-name = "shapestudio-protocol"
+name = "shapemason-protocol"
 version = "0.8.0"
 dependencies = [
  "schemars",

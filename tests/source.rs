@@ -1,22 +1,22 @@
 //! The AGPL source offer (NOTICE.md, "Source"): every build names the public repository at the
 //! tag it was built from, in its manifest, its `--version` and its preset index. `make` passes
-//! the tag in `SHAPESTUDIO_BAMBU_TAG`; an untagged build names the repository itself.
+//! the tag in `SHAPEMASON_BAMBU_TAG`; an untagged build names the repository itself.
 //! `web/test/worker.test.mjs` checks the same links in the web build.
 
 use serde_json::{Value, json};
-use shapestudio_bambu::plugin::Bambu;
-use shapestudio_bambu::source::{REPOSITORY, source_url};
-use shapestudio_bambu::{SOURCE, packs};
-use shapestudio_protocol::serve::handle;
+use shapemason_bambu::plugin::Bambu;
+use shapemason_bambu::source::{REPOSITORY, source_url};
+use shapemason_bambu::{SOURCE, packs};
+use shapemason_protocol::serve::handle;
 
 /// The link this test build should carry, from the same variable the library was built with.
 fn expected() -> String {
-    source_url(option_env!("SHAPESTUDIO_BAMBU_TAG")).unwrap()
+    source_url(option_env!("SHAPEMASON_BAMBU_TAG")).unwrap()
 }
 
 #[test]
 fn a_tagged_build_links_the_public_repo_at_its_tag() {
-    assert_eq!(source_url(Some("v0.2.0")).unwrap(), "https://github.com/Nearly-Done/shape-studio-bambu/tree/v0.2.0");
+    assert_eq!(source_url(Some("v0.2.0")).unwrap(), "https://github.com/Nearly-Done/shapemason-bambu/tree/v0.2.0");
     assert_eq!(source_url(Some("v1.0.0-rc.1+web")).unwrap(), format!("{REPOSITORY}/tree/v1.0.0-rc.1+web"));
 }
 
@@ -37,7 +37,7 @@ fn a_tag_unsafe_in_a_url_is_refused() {
 #[test]
 fn the_build_carries_the_link_for_its_tag() {
     assert_eq!(SOURCE, expected());
-    assert!(SOURCE.starts_with("https://github.com/Nearly-Done/shape-studio-bambu"));
+    assert!(SOURCE.starts_with("https://github.com/Nearly-Done/shapemason-bambu"));
 }
 
 #[test]
@@ -51,7 +51,7 @@ fn the_manifest_names_the_source() {
 #[test]
 fn version_names_the_source() {
     let out =
-        std::process::Command::new(env!("CARGO_BIN_EXE_shapestudio-plugin-bambu")).arg("--version").output().unwrap();
+        std::process::Command::new(env!("CARGO_BIN_EXE_shapemason-plugin-bambu")).arg("--version").output().unwrap();
     let text = String::from_utf8(out.stdout).unwrap();
     assert!(text.trim_end().ends_with(&format!("source: {}", expected())), "{text}");
 }
@@ -60,7 +60,7 @@ fn version_names_the_source() {
 fn the_preset_index_names_the_source() {
     assert_eq!(packs::SOURCE, expected());
     let dir = std::env::temp_dir().join(format!("bambu-source-{}", std::process::id()));
-    let status = std::process::Command::new(env!("CARGO_BIN_EXE_shapestudio-bambu-packs"))
+    let status = std::process::Command::new(env!("CARGO_BIN_EXE_shapemason-bambu-packs"))
         .arg(&dir)
         .stdout(std::process::Stdio::null())
         .status()
@@ -74,7 +74,7 @@ fn the_preset_index_names_the_source() {
 
 #[test]
 fn a_pack_names_the_repo_without_a_tag_so_its_url_keeps_its_content() {
-    let lib = shapestudio_bambu::profiles::Library::bundled();
+    let lib = shapemason_bambu::profiles::Library::bundled();
     let built = packs::build(lib);
     assert!(!built.is_empty());
     for pack in built {

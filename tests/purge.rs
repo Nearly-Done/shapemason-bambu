@@ -1,7 +1,7 @@
 //! The purge port against matrices Bambu Studio itself accepted or saved.
 
 use serde_json::Value;
-use shapestudio_bambu::purge::*;
+use shapemason_bambu::purge::*;
 
 /// A fixture's `Metadata/project_settings.config`.
 macro_rules! settings {

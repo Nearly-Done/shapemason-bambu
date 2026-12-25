@@ -5,9 +5,9 @@
 use std::collections::BTreeMap;
 
 use serde_json::Value;
-use shapestudio_bambu::plugin::{Bambu, EXPORT_FORMAT};
-use shapestudio_protocol::serve::Plugin;
-use shapestudio_protocol::*;
+use shapemason_bambu::plugin::{Bambu, EXPORT_FORMAT};
+use shapemason_protocol::serve::Plugin;
+use shapemason_protocol::*;
 
 fn report() -> Value {
     serde_json::from_str(include_str!("fixtures/printer/p2s-status.json")).unwrap()
@@ -119,7 +119,7 @@ fn cube_job(variant: Option<&str>) -> ExportParams {
         models: vec![JobModel { id: "a".into(), name: "A".into(), mesh: "a".into(), slot: 1, ..Default::default() }],
         changes: vec![],
     };
-    let stl = shapestudio_plugin_conformance::cube_stl(20.0);
+    let stl = shapemason_plugin_conformance::cube_stl(20.0);
     ExportParams {
         job,
         files: BTreeMap::from([("a".to_string(), FileRef::inline(&stl))]),

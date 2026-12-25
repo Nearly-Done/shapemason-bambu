@@ -1,12 +1,12 @@
 # Notice
 
-Shape Studio plugin for Bambu Lab printers. Copyright (C) 2026 Nearly Done.
+Shape Mason plugin for Bambu Lab printers. Copyright (C) 2026 Nearly Done.
 
 This program is free software: you can redistribute it and/or modify it under the terms of the GNU Affero General Public License as published by the Free Software Foundation, version 3. It is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See [LICENSE](LICENSE).
 
 ## Source
 
-The complete corresponding source for every build of this plugin (the native plugin, the CLI build and the web build that Shape Studio serves to web users) and for the Bambu Studio presets it carries is this repository, <https://github.com/Nearly-Done/shape-studio-bambu>, which is public from launch. Each build names the tag it was built from: its manifest's `source`, the end of `shapestudio-plugin-bambu --version`, and the web build's `presets/index.json` link to `https://github.com/Nearly-Done/shape-studio-bambu/tree/<tag>`. See [spec/source.md](spec/source.md).
+The complete corresponding source for every build of this plugin (the native plugin, the CLI build and the web build that Shape Mason serves to web users) and for the Bambu Studio presets it carries is this repository, <https://github.com/Nearly-Done/shapemason-bambu>, which is public from launch. Each build names the tag it was built from: its manifest's `source`, the end of `shapemason-plugin-bambu --version`, and the web build's `presets/index.json` link to `https://github.com/Nearly-Done/shapemason-bambu/tree/<tag>`. See [spec/source.md](spec/source.md).
 
 ## Bambu Studio
 

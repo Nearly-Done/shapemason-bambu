@@ -14,7 +14,7 @@ The manifest's `slicers` names Bambu Studio, in both the native and the web buil
 | `macos.appNames` | `["BambuStudio.app"]` | Finding it by name in `/Applications` or `~/Applications` |
 | `macos.versionKey` | `CFBundleShortVersionString` | The Info.plist key a host reads the version from |
 
-A host that finds the app reads its version from that key, passes it with `export` as `slicerVersion`, and opens the written project in that app. The web build declares the same slicer: Shape Studio may offer the download for Bambu Studio by name.
+A host that finds the app reads its version from that key, passes it with `export` as `slicerVersion`, and opens the written project in that app. The web build declares the same slicer: Shape Mason may offer the download for Bambu Studio by name.
 
 ## The version a host passes
 

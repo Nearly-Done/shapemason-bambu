@@ -1,6 +1,6 @@
 // The Bambu Lab plugin's browser worker (spec/web.md). Copyright (C) 2026 Nearly Done.
 // Licensed under the GNU AGPL v3.0 only; see NOTICE.md. Source:
-// https://github.com/Nearly-Done/shape-studio-bambu
+// https://github.com/Nearly-Done/shapemason-bambu
 //
 // Start it as a module worker:
 //
@@ -8,7 +8,7 @@
 //
 // `wasm` is the plugin module's URL and `presets` the folder holding the preset packs (the output
 // of `make web`, `presets/`); both resolve against the worker's own URL and default to
-// `shapestudio-plugin-bambu.wasm` and `presets/` beside it. Then speak the plugin protocol over
+// `shapemason-plugin-bambu.wasm` and `presets/` beside it. Then speak the plugin protocol over
 // messages (PROTOCOL.md, "Over messages (browser workers)"): post one request as a JSON string,
 // get one response string back, in order. When a request names a printer whose family's presets
 // aren't loaded yet, the worker fetches that family's pack from `presets` first, once per family.
@@ -16,7 +16,7 @@
 // (the manifest's `presetPacks`); a pack the host added is never fetched.
 
 const config = new URL(self.location.href).searchParams;
-const wasmUrl = new URL(config.get("wasm") ?? "shapestudio-plugin-bambu.wasm", self.location.href);
+const wasmUrl = new URL(config.get("wasm") ?? "shapemason-plugin-bambu.wasm", self.location.href);
 const presetsUrl = new URL(withSlash(config.get("presets") ?? "presets/"), self.location.href);
 
 function withSlash(url) {

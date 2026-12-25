@@ -29,8 +29,8 @@ test("leaves discovery out of its manifest and refuses it", async () => {
 
 test("names the public repo at the build's tag as its source, in the manifest and the preset index", async () => {
   // `make` exports the tag it built with; an untagged build links the repository itself.
-  const repo = "https://github.com/Nearly-Done/shape-studio-bambu";
-  const tag = (process.env.SHAPESTUDIO_BAMBU_TAG ?? "").trim();
+  const repo = "https://github.com/Nearly-Done/shapemason-bambu";
+  const tag = (process.env.SHAPEMASON_BAMBU_TAG ?? "").trim();
   const source = tag ? `${repo}/tree/${tag}` : repo;
   const w = startWorker(server.url);
   const manifest = JSON.parse(await w.send(req(1, "manifest")));

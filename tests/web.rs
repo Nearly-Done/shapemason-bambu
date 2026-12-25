@@ -9,7 +9,7 @@ use std::path::PathBuf;
 use std::process::{Child, ChildStdin, ChildStdout, Command, Stdio};
 
 use serde_json::{Value, json};
-use shapestudio_plugin_conformance::{FileMode, Options};
+use shapemason_plugin_conformance::{FileMode, Options};
 
 fn relay() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("web/test/relay.mjs")
@@ -55,8 +55,8 @@ fn web_dir() -> PathBuf {
 }
 
 fn conforms(tag: &str, options: &Options) -> Vec<String> {
-    let scratch = shapestudio_plugin_conformance::scratch_dir(tag);
-    let report = shapestudio_plugin_conformance::run_program(&relay(), &scratch, options);
+    let scratch = shapemason_plugin_conformance::scratch_dir(tag);
+    let report = shapemason_plugin_conformance::run_program(&relay(), &scratch, options);
     let _ = std::fs::remove_dir_all(&scratch);
     for c in &report.checks {
         println!("{} {} {}", if c.passed { "ok" } else { "FAIL" }, c.name, c.detail);
@@ -79,7 +79,7 @@ fn web_build_conforms_over_messages() {
 }
 
 /// The same with every pack supplied by the host from the published files (`presetPack`,
-/// `addPresetPack`), as Shape Studio supplies them from its own deploy: a host-added pack is used.
+/// `addPresetPack`), as Shape Mason supplies them from its own deploy: a host-added pack is used.
 #[test]
 #[ignore = "needs `make web` and Node; run by `make web/test`"]
 fn web_build_conforms_with_packs_from_the_host() {
@@ -95,7 +95,7 @@ fn web_build_conforms_with_packs_from_the_host() {
 #[test]
 #[ignore = "needs `make web` and Node; run by `make web/test`"]
 fn web_build_answers_as_native() {
-    let mut native = Program::start(std::path::Path::new(env!("CARGO_BIN_EXE_shapestudio-plugin-bambu")));
+    let mut native = Program::start(std::path::Path::new(env!("CARGO_BIN_EXE_shapemason-plugin-bambu")));
     let mut web = Program::start(&relay());
     let mut id = 0;
     let mut both = |method: &str, params: Value| -> String {
@@ -127,7 +127,7 @@ fn web_build_answers_as_native() {
     }
 
     // An export: the project files match but for part uuids, which are random.
-    let stl = shapestudio_plugin_conformance::cube_stl(20.0);
+    let stl = shapemason_plugin_conformance::cube_stl(20.0);
     let job = json!({
         "schema": 1, "title": "Web", "presets": {"process": "0.20mm Standard @BBL P2S"},
         "machine": {"plugin": "bambu", "id": "Bambu Lab P2S 0.4 nozzle", "slots": [
@@ -140,14 +140,14 @@ fn web_build_answers_as_native() {
     });
     let params = json!({
         "job": job, "format": "bambu-3mf",
-        "files": {"cube": {"base64": shapestudio_protocol::files::base64_encode(&stl)}},
+        "files": {"cube": {"base64": shapemason_protocol::files::base64_encode(&stl)}},
     });
     id += 1;
     let req = json!({"protocol": 1, "id": id, "method": "export", "params": params});
     let unzip = |line: String| -> Vec<(String, String)> {
         let r: Value = serde_json::from_str(&line).unwrap();
         let b64 = r["result"]["file"]["base64"].as_str().unwrap_or_else(|| panic!("{line:.300}"));
-        let bytes = shapestudio_protocol::files::base64_decode(b64).unwrap();
+        let bytes = shapemason_protocol::files::base64_decode(b64).unwrap();
         let mut z = zip::ZipArchive::new(std::io::Cursor::new(bytes)).unwrap();
         (0..z.len())
             .map(|i| {

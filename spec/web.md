@@ -1,6 +1,6 @@
 # The web build
 
-The plugin also runs in a browser, for Shape Studio's Build mode: a WebAssembly module in its own Web Worker, speaking the plugin protocol over messages ([PROTOCOL.md](https://github.com/Nearly-Done/shape-studio-plugin-protocol/blob/main/PROTOCOL.md), "Over messages (browser workers)"). It is the same program as the native plugin, built for `wasm32-unknown-unknown`. It answers every request the native plugin answers, byte for byte, except discovery, reading a printer and printer pictures. Its presets come in one pack per printer family, fetched when a printer of that family is first used. Shape Studio builds it from a pinned tag of this repo as a separate artifact and never links it (shape-studio#5, SB-2).
+The plugin also runs in a browser, for Shape Mason's Build mode: a WebAssembly module in its own Web Worker, speaking the plugin protocol over messages ([PROTOCOL.md](https://github.com/Nearly-Done/shapemason-plugin-protocol/blob/main/PROTOCOL.md), "Over messages (browser workers)"). It is the same program as the native plugin, built for `wasm32-unknown-unknown`. It answers every request the native plugin answers, byte for byte, except discovery, reading a printer and printer pictures. Its presets come in one pack per printer family, fetched when a printer of that family is first used. Shape Mason builds it from a pinned tag of this repo as a separate artifact and never links it (shape-studio#5, SB-2).
 
 ## What `make web` writes
 
@@ -8,7 +8,7 @@ The plugin also runs in a browser, for Shape Studio's Build mode: a WebAssembly 
 
 | File | What |
 | --- | --- |
-| `shapestudio-plugin-bambu.wasm` | The plugin: the `web/` crate (`shapestudio-plugin-bambu-web`), built with the `web` Cargo profile (release, `opt-level = "z"`) |
+| `shapemason-plugin-bambu.wasm` | The plugin: the `web/` crate (`shapemason-plugin-bambu-web`), built with the `web` Cargo profile (release, `opt-level = "z"`) |
 | `worker.js` | The worker script (`web/worker.js`), an ES module that needs no build step |
 | `presets/index.json` | Every pack: `family`, `file`, `machines`, `bytes`, `gzipBytes`, plus `bambuStudio`, `licence` and `source`, the source link for the tag the build was made from ([source.md](source.md)). For a host that lists or prefetches packs; the plugin doesn't read it |
 | `presets/<Bambu Studio version>/<family>.json` | One pack per printer family, such as `presets/02.09.02.62/bambu-lab-p2s.json` |
@@ -30,21 +30,21 @@ const worker = new Worker(
 - The manifest leaves out `discovery`, because a browser can't listen for printers, and `discover` is refused with `unsupportedMethod`. It leaves out `printerState` too, since a browser can't connect to a printer, and sets `artwork` false, so the module doesn't carry the pictures (about 250 KB); `artwork` is refused with `unsupportedMethod`. It adds `presetPacks: {"fetches": true}` (below), and declares Bambu Studio under `slicers` as the native build does ([slicer.md](slicer.md)).
 - Files travel inline as `{"base64":…}`. An `export` with no `output` returns the project inline; with an `output` path it fails, because a worker has no file system.
 - A trap in the module is answered with `internal`, and the worker starts a fresh module on the next request.
-- Shape Studio's bridge calls a plugin synchronously (`PluginSession::connect_fn`, one line in and its reply out). The engine worker therefore waits for the plugin worker's reply, for example with `Atomics.wait` on a `SharedArrayBuffer`, which Shape Studio's cross-origin isolation allows. While the worker fetches a pack, that wait lasts as long as the fetch.
+- Shape Mason's bridge calls a plugin synchronously (`PluginSession::connect_fn`, one line in and its reply out). The engine worker therefore waits for the plugin worker's reply, for example with `Atomics.wait` on a `SharedArrayBuffer`, which Shape Mason's cross-origin isolation allows. While the worker fetches a pack, that wait lasts as long as the fetch.
 
 ## Presets per printer family
 
 Natively the plugin carries all of Bambu Studio's presets, about 13 MB of JSON. The web build carries only the machine presets and the printer models, so `machines` answers at once. Each family's process and filament presets come in a pack:
 
-- **From the host.** A host may supply the packs itself, from its own deploy or cache, through the protocol's `presetPack` and `addPresetPack` (PROTOCOL.md, "Preset packs"). `presetPack` for a machine answers `needed` with the family's pack: `id` is its path without `.json` (`02.09.02.62/bambu-lab-p2s`), `path` is where `make web` publishes it (`presets/02.09.02.62/bambu-lab-p2s.json`), and `bytes` is left out. It answers with no `needed` once the family is loaded, and `invalidParams` for a machine the plugin doesn't have. `addPresetPack` takes that `id` and the pack inline, and refuses with `invalidParams` an id it doesn't name, a pack of another family or release, or bytes that aren't a pack. A pack the host added is used and never fetched: the module's `pack_needed` stops naming it. Shape Studio supplies packs this way. The two methods sit over the same `pack_needed` and `add_pack` the worker uses.
+- **From the host.** A host may supply the packs itself, from its own deploy or cache, through the protocol's `presetPack` and `addPresetPack` (PROTOCOL.md, "Preset packs"). `presetPack` for a machine answers `needed` with the family's pack: `id` is its path without `.json` (`02.09.02.62/bambu-lab-p2s`), `path` is where `make web` publishes it (`presets/02.09.02.62/bambu-lab-p2s.json`), and `bytes` is left out. It answers with no `needed` once the family is loaded, and `invalidParams` for a machine the plugin doesn't have. `addPresetPack` takes that `id` and the pack inline, and refuses with `invalidParams` an id it doesn't name, a pack of another family or release, or bytes that aren't a pack. A pack the host added is used and never fetched: the module's `pack_needed` stops naming it. Shape Mason supplies packs this way. The two methods sit over the same `pack_needed` and `add_pack` the worker uses.
 - **When.** For a host that doesn't supply them, the worker asks the module which pack a request needs (the `pack_needed` export). That is the family's pack for `presets`, `purge` and `export` on a machine whose family isn't loaded yet, and nothing for any other request. If a pack is needed, the worker fetches it from `presets`, adds it (`add_pack`), then answers the request.
-- **How often.** Each family's pack is fetched once per worker. Caching across sessions is the host's: Shape Studio's service worker caches the pack URLs, which never change content. The worker's fetches go through the page's service worker, since a dedicated worker shares its client's controller.
+- **How often.** Each family's pack is fetched once per worker. Caching across sessions is the host's: Shape Mason's service worker caches the pack URLs, which never change content. The worker's fetches go through the page's service worker, since a dedicated worker shares its client's controller.
 - **When it fails.** A pack that can't be fetched, or that the module refuses, gets an `internal` error on that request ("Couldn't load the Bambu Lab presets for this printer: …"). The worker tries again on the next request.
 - **Without a pack.** If `presets`, `purge` or `export` reaches the module for a family that isn't loaded, it answers `internal` rather than an empty list.
 - **Families.** A family is Bambu's printer model, the machine preset's `printer_model`, such as `Bambu Lab P2S`. There are 16, each with four machine presets, one per nozzle.
 - **What a pack holds.** A pack (`src/packs.rs`, format 1) holds every process and filament preset a machine of the family can pick, plus every parent and `include` template they read. Its `source` is the repository without a tag, so the pack's content doesn't change with the plugin's release ([source.md](source.md)). Each preset is the object from Bambu Studio's file, values unchanged and whitespace dropped, so a preset flattens exactly as it does natively.
 - **Release check.** A pack names its Bambu Studio release, and the module refuses a pack from another release, whether fetched or added by the host.
-- **How packs are built.** `shapestudio-bambu-packs <dir>` builds the packs from the native bundle, the same files the native plugin reads, so both builds see the same presets.
+- **How packs are built.** `shapemason-bambu-packs <dir>` builds the packs from the native bundle, the same files the native plugin reads, so both builds see the same presets.
 
 ### Pack sizes
 
@@ -52,22 +52,22 @@ Built from Bambu Studio 02.09.02.62. Gzip is level 9, which is what a server sen
 
 | Family | Bytes | Gzipped | Machines |
 | --- | --- | --- | --- |
-| Bambu Lab A1 | 213,011 | 15,414 | 4 |
-| Bambu Lab A1 mini | 172,673 | 12,526 | 4 |
-| Bambu Lab A2L | 196,071 | 13,376 | 4 |
-| Bambu Lab H2C | 449,445 | 22,976 | 4 |
-| Bambu Lab H2D | 363,644 | 21,858 | 4 |
-| Bambu Lab H2D Pro | 342,108 | 20,448 | 4 |
-| Bambu Lab H2S | 361,754 | 21,286 | 4 |
-| Bambu Lab H3C | 339,484 | 19,659 | 4 |
-| Bambu Lab P1P | 237,542 | 15,180 | 4 |
-| Bambu Lab P1S | 360,866 | 19,873 | 4 |
-| Bambu Lab P2S | 339,870 | 19,877 | 4 |
-| Bambu Lab P3C | 320,934 | 19,133 | 4 |
-| Bambu Lab X1 | 322,928 | 18,917 | 4 |
-| Bambu Lab X1 Carbon | 356,203 | 19,563 | 4 |
-| Bambu Lab X1E | 340,763 | 19,479 | 4 |
-| Bambu Lab X2D | 416,210 | 22,588 | 4 |
+| Bambu Lab A1 | 213,009 | 15,414 | 4 |
+| Bambu Lab A1 mini | 172,671 | 12,526 | 4 |
+| Bambu Lab A2L | 196,069 | 13,376 | 4 |
+| Bambu Lab H2C | 449,443 | 22,976 | 4 |
+| Bambu Lab H2D | 363,642 | 21,858 | 4 |
+| Bambu Lab H2D Pro | 342,106 | 20,448 | 4 |
+| Bambu Lab H2S | 361,752 | 21,286 | 4 |
+| Bambu Lab H3C | 339,482 | 19,660 | 4 |
+| Bambu Lab P1P | 237,540 | 15,180 | 4 |
+| Bambu Lab P1S | 360,864 | 19,873 | 4 |
+| Bambu Lab P2S | 339,868 | 19,878 | 4 |
+| Bambu Lab P3C | 320,932 | 19,133 | 4 |
+| Bambu Lab X1 | 322,926 | 18,917 | 4 |
+| Bambu Lab X1 Carbon | 356,201 | 19,563 | 4 |
+| Bambu Lab X1E | 340,761 | 19,479 | 4 |
+| Bambu Lab X2D | 416,208 | 22,588 | 4 |
 
 All 16 packs come to 5.1 MB, or 302 KB gzipped. Shared parents are repeated in each pack.
 
