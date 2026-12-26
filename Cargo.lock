@@ -617,6 +617,7 @@ dependencies = [
 [[package]]
 name = "shapemason-plugin-conformance"
 version = "0.8.0"
+source = "git+ssh://git@github.com/Nearly-Done/shapemason-plugin-protocol.git?tag=v0.8.0#de3c6538ef896044d229198c86845cf256e2ca4d"
 dependencies = [
  "serde_json",
  "shapemason-protocol",
@@ -625,6 +626,7 @@ dependencies = [
 [[package]]
 name = "shapemason-protocol"
 version = "0.8.0"
+source = "git+ssh://git@github.com/Nearly-Done/shapemason-plugin-protocol.git?tag=v0.8.0#de3c6538ef896044d229198c86845cf256e2ca4d"
 dependencies = [
  "schemars",
  "serde",
